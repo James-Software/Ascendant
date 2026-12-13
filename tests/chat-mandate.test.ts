@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountMinor, fixtureRequest, paymentApproval } from "./mandate";
+import { amountMinor, fixtureRequest, paymentApproval } from "../src/app/api/chat/mandate";
 
 const mandate = { currency: "USD", transactionCapMinor: 10644, facts: { amount: "96.44" } };
 const limits = { currency: "USD", account: "50000", per_task: "10000", used: "0" };
