@@ -30,7 +30,7 @@ for (const force of [{}, { changedPayee: true }]) {
   });
   const t0 = Date.now();
   await runTask(taskId, async () => {});
-  const [row] = await asService((tx) => tx<{ status: string; receipt: Record<string, any>; provider_ids: Record<string, unknown> }[]>`select status, receipt, provider_ids from public.tasks where id = ${taskId}`);
+  const [row] = await asService((tx) => tx<{ status: string; receipt: { outcome: string; gateDenials: { step: number; code: string; reason: string }[] }; provider_ids: Record<string, unknown> }[]>`select status, receipt, provider_ids from public.tasks where id = ${taskId}`);
   console.log(JSON.stringify({ force, status: row!.status, outcome: row!.receipt.outcome, vm: row!.provider_ids.vm_id, denials: row!.receipt.gateDenials, ms: Date.now() - t0 }));
 }
 
