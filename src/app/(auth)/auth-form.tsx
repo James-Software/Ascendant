@@ -24,7 +24,7 @@ export function AuthForm({ signup, dev }: { signup: boolean; dev: boolean }) {
           <button disabled={pending} className="shell-button primary mt-2">{pending ? "Please wait…" : title}</button>
           <p role="status" className="min-h-10 text-[13px] leading-5 text-fg-2">{message}</p>
         </form>
-        <p>{signup ? "Already have an account?" : "New to Ascendant?"}{" "}
+        <p>{signup ? "Already have an account?" : "New to Ascendence?"}{" "}
           <Link className="text-accent underline-offset-4 hover:underline" href={signup ? "/sign-in" : "/sign-up"}>
             {signup ? "Sign in" : "Create account"}
           </Link>

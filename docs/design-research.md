@@ -1,4 +1,4 @@
-# Ascendant: design research and brief
+# Ascendence: design research and brief
 
 Researched 2026-12-13. Web content was treated as data. Contrast ratios below were computed with the WCAG 2.x relative-luminance formula, not estimated.
 
@@ -8,7 +8,7 @@ Researched 2026-12-13. Web content was treated as data. Contrast ratios below we
 
 ### Reviewed
 
-| # | Source | Takeaway for Ascendant |
+| # | Source | Takeaway for Ascendence |
 |---|---|---|
 | 1 | https://chatgpt.com/features/dots/ | The dot does the work and asks for approval on sensitive steps. Copy is short, first-person and framed as "ready for review". Channels and the user's control (pause, allow/approve/block rules) get as much space as features. |
 | 2 | https://openai.com/index/bringing-dots-to-more-people-in-chatgpt/ | A weekday morning brief covers what changed, decisions pending, and tasks the dot can take on. An Activity view shows in-progress tasks and background monitoring. Sends, purchases and logins always need approval. |
@@ -28,15 +28,15 @@ Researched 2026-12-13. Web content was treated as data. Contrast ratios below we
 
 ### Inaccessible or partial (disclosed)
 - **animations.dev:** lessons, walkthroughs, custom easing curves and the course's AI skills are for enrolled students only. Enrollment is closed until 2027. Nothing past the public page was read, and no paywall was bypassed.
-- **Dots visuals:** the fetched pages came through as text only. Screenshots, the mascot and the palette (yellow, coral, blue and pink, going by image filenames) were not viewed. No Dots layout pixels are copied here. Ascendant borrows the interaction model only.
+- **Dots visuals:** the fetched pages came through as text only. Screenshots, the mascot and the palette (yellow, coral, blue and pink, going by image filenames) were not viewed. No Dots layout pixels are copied here. Ascendence borrows the interaction model only.
 - **emilkowal.ski:** only these 7 posts are listed. No newer posts were found; "Agents with Taste" is hosted on aiforui.dev. The site's own visual styling could not be seen through text extraction.
 
 ---
 
 ## 2. Design brief
 
-### 2.1 Product stance (from Dots, re-expressed for Ascendant)
-- **Conversation first, with work running beside it.** Home is one chat column. Proactive updates arrive as messages labelled `Ascendant · 8:02`, not as cards, banners or modals.
+### 2.1 Product stance (from Dots, re-expressed for Ascendence)
+- **Conversation first, with work running beside it.** Home is one chat column. Proactive updates arrive as messages labelled `Ascendence · 8:02`, not as cards, banners or modals.
 - **Approval inline.** Any send, purchase, login, deletion or policy publish shows an inline approval block in the thread: `Approve` (primary), `Edit`, `Not now`. Approvals never appear as toasts.
 - **Activity is visible.** The header shows a quiet `2 running` pill that opens the evidence drawer's Activity tab. Every task has a timeline (step, time, evidence link).
 - **Control is always one click away.** Global `Pause` sits in the sidebar footer. Settings get per-action rules: Allow / Ask first / Block. Take over / Return control for live browser sessions.
@@ -161,7 +161,7 @@ Elevation (no glass, no gradients):
 11. `transition: all`, anywhere. Name the properties.
 
 ### 2.10 Screen notes
-- **Home:** the empty state is a 24px greeting ("Good morning, Sam") plus three quiet suggestion rows (text buttons, not cards). Proactive messages carry `Ascendant · time` meta in `--text-3`.
+- **Home:** the empty state is a 24px greeting ("Good morning, Sam") plus three quiet suggestion rows (text buttons, not cards). Proactive messages carry `Ascendence · time` meta in `--text-3`.
 - **Dreams:** the session detail has a `--dream-subtle` header band holding the name, status pill, `Step 1,240 / 5,000`, ETA and elapsed time, all in tabular figures. Below it: progress bar, loss sparkline, and an event log in mono. The builder is a single-column form (680px) with a live summary at the right on wide screens.
 - **Tasks:** each row shows status, title, the evidence count ("4 items") and cost. Opening a row opens the drawer. Receipts show line items right-aligned in tabular figures, with a total rule above.
 - **Collective:** "Opt in" is an explicit switch with a plain-language explainer. Policy versions use mono `v14`, with a diff view and a publish dialog that names the change.

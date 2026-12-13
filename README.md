@@ -1,6 +1,6 @@
-# Ascendant
+# Ascendence
 
-Ascendant is a personal agent for authorized chores. It can practice under bounded budgets in synthetic Dreams, evaluate candidate policies against an incumbent, and share abstract lessons only with consent. The model’s weights are frozen; the learned policy and playbook are versioned separately.
+Ascendence is a personal agent for authorized chores. It can practice under bounded budgets in synthetic Dreams, evaluate candidate policies against an incumbent, and share abstract lessons only with consent. The model’s weights are frozen; the learned policy and playbook are versioned separately.
 
 ## Run locally
 

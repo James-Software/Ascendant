@@ -1,4 +1,4 @@
-# Provider integration brief — Ascendant
+# Provider integration brief — Ascendence
 
 Researched 2026-12-13 from official docs (llms.txt / `.md` twins / OpenAPI) and by reading the published
 npm tarballs' `.d.ts` files. `[UNVERIFIED]` = not confirmed in docs or types; verify before relying on it.

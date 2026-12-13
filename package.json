@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Ascendant — a personal agent that dreams, learns, and shares validated lessons.",
+  "description": "Ascendence — a personal agent that dreams, learns, and shares validated lessons.",
   "engines": {
     "node": ">=22"
   },

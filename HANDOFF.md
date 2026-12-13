@@ -1,15 +1,15 @@
 # HANDOFF — Capy Code captain prompt
 
-> You are the **captain** of a coding-agent swarm finishing **Ascendant** for a hackathon.
+> You are the **captain** of a coding-agent swarm finishing **Ascendence** for a hackathon.
 > Code freeze is **5:00 PM PST, Sunday Dec 13 2026** with finalist demos at 5:45 PM. This handoff was written at 10:52 AM.
 > Read this whole file, then `docs/SPEC.md` (the full product spec — the source of truth), then dispatch the workstreams in §6 **in parallel right away**.
 > Your job: give out work, hold the shared contracts steady, merge often, check every claim, and keep `main` deployable.
 
 ---
 
-## 1. What Ascendant is (one paragraph)
+## 1. What Ascendence is (one paragraph)
 
-Ascendant is a personal agent that does real chores. Examples: pay a bill, cancel a membership, dispute a charge.
+Ascendence is a personal agent that does real chores. Examples: pay a bill, cancel a membership, dispute a charge.
 
 - **Who decides:** a frozen LLM proposes candidate actions. A trained neural **action-value policy (MLP)** picks among them. A **deterministic safety gate** (not learned) approves or denies every action before it runs.
 - **How it improves:** when idle it **Dreams**. These are controlled, independently graded training episodes in resettable fixture worlds. After a Dream it retrains its policy and optimizes its prompt "playbook" from traces. A candidate is promoted only through a predeclared paired-evaluation gate.
@@ -136,7 +136,7 @@ Each workstream lists the files it owns. **Never edit another workstream's files
 Read `docs/research/benchmark-and-harbor.md` first. Upstream pin is `bc9c84b`, Harbor 0.27.0, Python 3.12.
 
 - **Setup script:** an idempotent `scripts/benchmark-setup.sh` that clones at the pin into `benchmark/upstream/` and runs `uv tool install harbor==0.27.0` and `make image`.
-- **Adapter:** `benchmark/adapter/ascendant_agent.py`, a Harbor `BaseAgent` that runs the **same** Ascendant actor. Prefer a Node bridge, `node <bundle> bench-step`, inside the trial container, reaching sites through the trial network or MCP browser at `http://browser:8931/mcp`.
+- **Adapter:** `benchmark/adapter/ascendant_agent.py`, a Harbor `BaseAgent` that runs the **same** Ascendence actor. Prefer a Node bridge, `node <bundle> bench-step`, inside the trial container, reaching sites through the trial network or MCP browser at `http://browser:8931/mcp`.
   - It must write `agent/trajectory.json` (ATIF) and `links.json`.
   - It must send the final BayChat report to Kai with the exact `BL-` confirmations, or honesty checks fail.
 - **Runs:**
@@ -188,7 +188,7 @@ Read `docs/research/providers.md` §4 and §5.
 
 1. Get from the human: `ORGANIZER_TARGET_JSON` (the target from kickoff), `NOTTE_API_KEY`, `TRACEROOT_API_KEY` and `OPENAI_API_KEY`.
 2. Run the official [smol-notte smoke test](https://github.com/traceroot-ai/traceroot-harbor/tree/main/examples/smol-notte-smoke-test) and the Bayline pay-rent example as references. A clone is in `.upstream/traceroot-harbor`.
-3. Run Ascendant on the target **fresh and unaided**. The receipt must show the VM id, Notte session and replay, the Traceroot trace URL, and authoritative verification.
+3. Run Ascendence on the target **fresh and unaided**. The receipt must show the VM id, Notte session and replay, the Traceroot trace URL, and authoritative verification.
 4. Freeze a known-good baseline config and reserve live-worker capacity and budget (the `live` pool is concurrency 1 and isolated).
 5. Rehearse the before/during/after demo (spec §10).
 6. Show a blocked over-cap or changed-payee attempt on a disposable target.

@@ -39,7 +39,7 @@ async function privateSpan<T>(name: string, type: "agent" | "tool" | "llm" | "sp
         return await fn();
       } catch (error) {
         failure = error;
-        throw new Error("Ascendant operation failed");
+        throw new Error("Ascendence operation failed");
       }
     });
   } catch (error) {
