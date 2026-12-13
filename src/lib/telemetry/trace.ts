@@ -14,7 +14,7 @@ export function traceRootEnabled(): boolean {
 
 function init() {
   if (initialized || !traceRootEnabled()) return;
-  TraceRoot.initialize({ instrumentModules: {} } as never);
+  TraceRoot.initialize({ instrumentModules: {} });
   initialized = true;
 }
 
@@ -31,6 +31,22 @@ export type TraceHandle = {
   span: <T>(name: string, type: "tool" | "llm" | "span", attrs: Record<string, string | number | boolean>, fn: () => Promise<T>) => Promise<T>;
 };
 
+async function privateSpan<T>(name: string, type: "agent" | "tool" | "llm" | "span", fn: () => Promise<T>) {
+  let failure: unknown;
+  try {
+    return await observe({ name, type, captureInput: false, captureOutput: false }, async () => {
+      try {
+        return await fn();
+      } catch (error) {
+        failure = error;
+        throw new Error("Ascendant operation failed");
+      }
+    });
+  } catch (error) {
+    throw failure ?? error;
+  }
+}
+
 export async function withRunTrace<T>(
   name: string,
   ids: { runId: string; userId: string; vmId?: string; notteSessionId?: string; policyVersion?: string },
@@ -42,8 +58,8 @@ export async function withRunTrace<T>(
     return { result, traceId: null };
   }
   let traceId: string | null = null;
-  const result = await usingAttributes({ sessionId: ids.runId, userId: ids.userId, tags: ["ascendant"], metadata: { run: ids.runId } } as never, () =>
-    observe({ name, type: "agent" } as never, async () => {
+  const result = await usingAttributes({ sessionId: ids.runId, userId: ids.userId, tags: ["ascendant"], metadata: { run: ids.runId } }, () =>
+    privateSpan(name, "agent", async () => {
       traceId = getCurrentTraceId() ?? null;
       updateCurrentSpan({
         attributes: {
@@ -52,19 +68,18 @@ export async function withRunTrace<T>(
           ...(ids.notteSessionId ? { "notte.session_id": ids.notteSessionId } : {}),
           ...(ids.policyVersion ? { "ascendant.policy_version": ids.policyVersion } : {}),
         },
-      } as never);
+      });
       return fn({
         traceId,
         span: (n, type, attrs, f) =>
-          observe({ name: n, type, captureInput: false, captureOutput: false } as never, async () => {
-            updateCurrentSpan({ attributes: attrs } as never);
+          privateSpan(n, type, async () => {
+            updateCurrentSpan({ attributes: attrs });
             return f();
           }),
       });
     }),
-  );
-  await TraceRoot.flush();
-  return { result: result as T, traceId };
+  ).finally(() => TraceRoot.flush());
+  return { result, traceId };
 }
 
 /** Fetch the UI link for a trace id (ingest is batched, so retry briefly). */

@@ -6,32 +6,23 @@
  *   model key in the exec environment. It never receives target credentials.
  */
 import { build } from "esbuild";
-import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
-import path from "node:path";
 import { Machine } from "smolmachines";
 import type { Decider } from "../actor/episode";
 import type { ActorContext, Candidate, ModelUsage } from "../actor/types";
 import type { PolicyArtifact } from "../learning/train";
 
-const BUNDLE = path.resolve(".data/bundle/vm-step.mjs");
-const ENTRY = path.resolve("src/runner/vm-step.ts");
-
-export async function ensureBundle(): Promise<string> {
-  const fresh = existsSync(BUNDLE) && statSync(BUNDLE).mtimeMs > statSync(ENTRY).mtimeMs;
-  if (!fresh) {
-    mkdirSync(path.dirname(BUNDLE), { recursive: true });
-    await build({
-      entryPoints: [ENTRY],
-      bundle: true,
-      platform: "node",
-      format: "esm",
-      target: "node22",
-      outfile: BUNDLE,
-      banner: { js: "import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);" },
-      logLevel: "silent",
-    });
-  }
-  return BUNDLE;
+async function actorBundle() {
+  const { outputFiles } = await build({
+    entryPoints: ["src/runner/vm-step.ts"],
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    target: "node22",
+    write: false,
+    banner: { js: "import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);" },
+    logLevel: "silent",
+  });
+  return outputFiles[0]!.contents;
 }
 
 export type SmolTarget = "local" | "cloud";
@@ -55,7 +46,7 @@ export class SmolActor {
 
   static async start(opts: { proposer: ProposerSpec; policy?: PolicyArtifact | null; labels?: Record<string, string>; ttlSeconds?: number }): Promise<SmolActor> {
     const target = smolTarget();
-    const bundle = await ensureBundle();
+    const bundle = await actorBundle();
     const allowHosts = opts.proposer.kind === "llm" ? ["api.openai.com"] : [];
     const machine = await Machine.create(
       {
@@ -68,7 +59,7 @@ export class SmolActor {
     );
     try {
       await machine.exec(["mkdir", "-p", "/work"], { timeout: 20 });
-      await machine.writeFile("/work/vm-step.mjs", readFileSync(bundle));
+      await machine.writeFile("/work/vm-step.mjs", bundle);
       if (opts.policy) await machine.writeFile("/work/policy.json", JSON.stringify(opts.policy));
     } catch (e) {
       await machine.delete().catch(() => {});
@@ -86,7 +77,7 @@ export class SmolActor {
         stdin: JSON.stringify({ ctx, k, proposer: this.proposer }),
         env,
       });
-      if (res.exitCode !== 0) throw new Error(`actor in VM failed (exit ${res.exitCode}): ${String(res.stderr).slice(0, 400)}`);
+      if (res.exitCode !== 0) throw new Error(`actor in VM failed (exit ${res.exitCode})`);
       const out = JSON.parse(String(res.stdout)) as { candidates: Candidate[]; index: number; scores: number[]; features: number[]; usage: ModelUsage | null };
       if (!Number.isInteger(out.index) || out.index < 0 || out.index >= out.candidates.length) throw new Error("actor returned an invalid selection");
       return out;
