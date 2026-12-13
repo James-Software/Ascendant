@@ -69,12 +69,12 @@ export function localToUtc(date: string, time: string, tz: string): { at: Date; 
   let lo = wall - Math.max(...offsets) - 3 * 3_600_000;
   let hi = wall - Math.min(...offsets) + 3 * 3_600_000;
   const before = offsetAt(lo, tz);
-  while (hi - lo > 1000) {
+  while (hi - lo > 1) {
     const mid = Math.floor((lo + hi) / 2);
     if (offsetAt(mid, tz) === before) lo = mid;
     else hi = mid;
   }
-  return { at: new Date(Math.ceil(hi / 60_000) * 60_000), adjusted: true };
+  return { at: new Date(hi), adjusted: true };
 }
 
 export function addDays(date: string, n: number): string {

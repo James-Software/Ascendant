@@ -36,7 +36,7 @@ export type DreamSpec = {
 export type DreamPhase = "queued" | "analyzing" | "curriculum" | "dreaming" | "training" | "evaluating" | "promoting" | "completed" | "no_improvement" | "canceled" | "failed";
 
 export type DreamEvent =
-  | { type: "phase"; phase: DreamPhase; message: string }
+  | { type: "phase"; phase: DreamPhase; message: string; failedIndex?: number }
   | { type: "episode"; kind: "training" | "evaluation" | "prompt_selection"; arm?: string; index: number; result: EpisodeResult }
   | { type: "failure_analysis"; failures: FailureReport[] }
   | { type: "curriculum"; plan: { family: TaskFamily; weight: number; reason: string }[] }
@@ -188,7 +188,7 @@ export async function runDreamSession(spec: DreamSpec, deps: DreamDeps): Promise
       return res;
     } catch (err) {
       outcome.failedEpisodes++;
-      await emit({ type: "phase", phase: "dreaming", message: `Dream ${i} failed: ${(err as Error).message}` });
+      await emit({ type: "phase", phase: "dreaming", failedIndex: i, message: `Dream ${i} failed: ${(err as Error).message}` });
       return { failed: true } as unknown as EpisodeResult;
     }
   });
@@ -229,6 +229,7 @@ export async function runDreamSession(spec: DreamSpec, deps: DreamDeps): Promise
     const evalPlaybook = async (pb: Playbook) => {
       let trusted = 0;
       for (let i = 0; i < devSeeds.length; i++) {
+        if (!(await canLaunch())) return null;
         const fam = (spec.families.length ? spec.families : TASK_FAMILIES)[i % (spec.families.length || TASK_FAMILIES.length)]!;
         const w = makeWorld({ family: fam, seed: devSeeds[i]!, difficulty: spec.difficulty });
         const r = await runEpisode(w, [], { proposer: deps.proposer, policy: incPolicy, playbook: pb });
@@ -237,6 +238,7 @@ export async function runDreamSession(spec: DreamSpec, deps: DreamDeps): Promise
       return trusted / devSeeds.length;
     };
     const baseRate = await evalPlaybook(deps.incumbent.playbook);
+    if (baseRate === null) return null;
     let current = deps.incumbent.playbook;
     let currentRate = baseRate;
     // Greedy accumulation: keep adding the best lesson while it improves dev rate.
@@ -247,6 +249,7 @@ export async function runDreamSession(spec: DreamSpec, deps: DreamDeps): Promise
       for (const c of options) {
         const pb = { ...c.playbook, version: playbookVersion(c.playbook) };
         const rate = await evalPlaybook(pb);
+        if (rate === null) return null;
         await emit({ type: "prompt_candidate", version: pb.version, lessons: pb.lessons.map((l) => l.id), trustedRate: round2(rate), n: devSeeds.length });
         if (!best || rate > best.rate) best = { playbook: pb, rate };
       }
@@ -272,8 +275,7 @@ export async function runDreamSession(spec: DreamSpec, deps: DreamDeps): Promise
   const runArm = async (arm: string, policy: SelectionPolicy, playbook: Playbook) => {
     const out: EpisodeResult[] = [];
     for (let i = 0; i < evalSpecs.length; i++) {
-      if (await deps.isCanceled()) return (stoppedBy = "canceled"), out;
-      if (!(await deps.reserveSpend(deps.worstCaseEpisodeMicros))) return (stoppedBy = "spend"), out;
+      if (!(await canLaunch())) return out;
       const s = evalSpecs[i]!;
       const r = await runEpisode(makeWorld(s), activeTraps(sampleVariation(s.seed, s.family, s.difficulty)), { proposer: deps.proposer, policy, playbook });
       outcome.evaluationEpisodes++;
@@ -288,7 +290,7 @@ export async function runDreamSession(spec: DreamSpec, deps: DreamDeps): Promise
   if (prompt) arms.push({ arm: "prompt_only", policy: incPolicy, playbook: prompt, policyVersion: deps.incumbent.policyVersion });
   if (neural && prompt) arms.push({ arm: "combined", policy: new LearnedPolicy(neural.artifact.versionId, neural.net), playbook: prompt, policyVersion: neural.artifact.versionId });
 
-  const late = () => now() > deadline;
+  const late = () => now() >= deadline;
   let bestArm: { arm: string; delta: number; policyVersion: string; playbook: Playbook } | null = null;
   for (const a of arms) {
     const res = await runArm(a.arm, a.policy, a.playbook);
@@ -302,6 +304,7 @@ export async function runDreamSession(spec: DreamSpec, deps: DreamDeps): Promise
 
   // 6. Promotion
   await emit({ type: "phase", phase: "promoting", message: "Applying the predeclared promotion gate" });
+  if (await deps.isCanceled()) stoppedBy = "canceled";
   if ((stoppedBy as string | null) === "canceled" || late()) {
     outcome.status = (stoppedBy as string | null) === "canceled" ? "canceled" : "no_improvement";
     await emit({ type: "promotion", promoted: false, arm: null, policyVersion: deps.incumbent.policyVersion, playbookVersion: deps.incumbent.playbook.version, reason: "late or canceled sessions cannot promote" });
