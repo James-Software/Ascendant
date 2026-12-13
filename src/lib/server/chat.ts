@@ -10,7 +10,7 @@ import { makeWorld, type Mandate } from "@/lib/worlds";
 import { amountMinor, fixtureRequest, paymentApproval, type Limits } from "@/app/api/chat/mandate";
 import { describeCall, placeCall, placeCallTool, TEST_FIRST_MESSAGE, TEST_PURPOSE, type PlaceCallResult } from "@/lib/calls/place-call";
 import { describeText, sendText, sendTextTool } from "@/lib/messaging/send-text";
-import { sendToOwner } from "@/lib/providers/photon";
+import { sendPhotonToHandle } from "@/lib/providers/photon";
 
 export function configuredAuth() {
   try {
@@ -186,7 +186,7 @@ async function runCall(uid: string, args: unknown) {
 /** Runs send_text once, to the owner only. Never retried. */
 async function runText(uid: string, args: unknown, key: string) {
   const result = await withinRateLimit(`text:${uid}`, 5)
-    ? await sendText(uid, args, key, { sendToOwner })
+    ? await sendText(uid, args, key, { sendToHandle: sendPhotonToHandle })
     : { status: "refused" as const, reason: "Too many texts. Try again in a minute." };
   const text = result.status === "already_attempted" ? { status: result.status } : result;
   return { line: describeText(result), metadata: { kind: "send_text", text } };
@@ -286,7 +286,7 @@ async function prepare(uid: string, input: Send) {
     const history = await tx<{ role: "user" | "assistant"; content: string }[]>`
       select role,content from public.messages where conversation_id=${id} and owner_id=${uid}
         and role in ('user','assistant') and status='complete' order by created_at desc limit 12`;
-    const instructions = `You are ${agent.name}, a ${agent.tone} personal assistant in Ascendence. Respond in plain text. You cannot give approvals through model replies. You have two actions. The place_call tool phones a number from the Ascendence line. Use it only when the user asks you to call someone or to be called, with the number in E.164 and a short purpose. Ask for the number if you don't have it. Never use a call to pay, buy, cancel, or change an account; those need the user's approval in the web app. The send_text tool texts the user's own verified phone; it cannot reach anyone else, so if asked to text another person, say you can only text the user. Use it only when the user asks you to text them. Use at most one tool per message and never retry. The app reports the result; never claim a call rang, connected, or was answered, or that a text was delivered or read. To request a test chore, the user can send exactly “Pay my Bayview Power bill (fixture)” and approve its inline request.`;
+    const instructions = `You are ${agent.name}, a ${agent.tone} personal assistant in Ascendence. Respond in plain text. You cannot give approvals through model replies. You have two actions. The place_call tool phones a number from the Ascendence line. Use it only when the user asks you to call someone or to be called, with the number in E.164 and a short purpose. Ask for the number if you don't have it. Never use a call to pay, buy, cancel, or change an account; those need the user's approval in the web app. The send_text tool sends one iMessage from the Ascendence line to a number in E.164 (for a 10-digit US number, add +1). Use it only when the user asks you to text them or someone, and ask for the number if you don't have it. Use at most one tool per message and never retry. The app reports the result; never claim a call rang, connected, or was answered, or that a text was delivered or read. To request a test chore, the user can send exactly “Pay my Bayview Power bill (fixture)” and approve its inline request.`;
     const config = actorModelConfig("live");
     const messages = history.reverse();
     const maxInput = Buffer.byteLength(JSON.stringify(messages) + instructions + JSON.stringify([placeCallTool, sendTextTool])) + 1024;

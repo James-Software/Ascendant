@@ -421,6 +421,57 @@ export async function sendPhotonText(ownerId: string, route: PhotonRoute, text: 
   }
 }
 
+/** The shared iMessage line Ascendence texts from. Override with PHOTON_IMESSAGE_LINE. */
+export function imessageLine(env: Record<string, string | undefined> = process.env): string {
+  return env.PHOTON_IMESSAGE_LINE?.trim() || "+16285024773";
+}
+
+/**
+ * Texts a phone number from the shared iMessage line, starting the direct chat if needed.
+ * Photon only opens a chat with a number that has an assignment on the line; otherwise this is
+ * `blocked` before anything is sent. Single attempt; never retried.
+ */
+export async function sendPhotonToHandle(ownerId: string, handle: string, text: string, idempotencyKey: string, kind: string): Promise<SendResult> {
+  const cfg = photonConfig();
+  if (!cfg.configured) return { status: "blocked", reason: cfg.reason };
+  const prev = await claimOutbound("photon.outbound", idempotencyKey, { ownerId, kind, to: handle, at: new Date().toISOString() });
+  if (prev) return { status: "already_attempted", previous: prev };
+  const id = process.env.PHOTON_PROJECT_ID!;
+  const client = photonClient();
+  let result: SendResult;
+  let spaceId: string;
+  let senderId: string;
+  try {
+    const line = await client.projects.createOrGetUser({ path: { id }, body: { handle: imessageLine(), platform: "imessage" } });
+    const peer = await client.projects.createOrGetUser({ path: { id }, body: { handle, platform: "imessage" } });
+    const space = await client.projects.createOrGetSpace({ path: { id }, body: { participantIds: [String(line.id), String(peer.id)], platform: "imessage" } });
+    if (!space?.id) throw new Error("Photon returned no Space");
+    spaceId = String(space.id);
+    senderId = String(line.id);
+  } catch (e) {
+    // Nothing was sent yet, so this is a definite failure, not an uncertain send.
+    result = { status: "blocked", reason: e instanceof ApiError && (e.status === 422 || e.status === 403)
+      ? `${handle} isn't set up on the Ascendence texting line yet (Photon: ${e.message.slice(0, 160)})`
+      : `couldn't open a chat with ${handle}: ${String((e as Error).message ?? e).slice(0, 200)}` };
+    await finishOutbound("photon.outbound", idempotencyKey, result);
+    return result;
+  }
+  try {
+    const m = await client.projects.sendMessage({
+      path: { id },
+      headers: { idempotencyKey },
+      body: { spaceId, senderId, content: { type: "text", format: "plain", text } },
+    });
+    result = { status: "sent", providerId: String(m.id), providerStatus: String(m.status) };
+  } catch (e) {
+    result = e instanceof ApiError
+      ? { status: "failed", reason: `HTTP ${e.status}: ${e.message}`.slice(0, 300) }
+      : { status: "uncertain", reason: e instanceof TransportError ? `transport: ${e.message}`.slice(0, 300) : String(e).slice(0, 300) };
+  }
+  await finishOutbound("photon.outbound", idempotencyKey, result);
+  return result;
+}
+
 /** The most recent reply route (Space + agent user) from a verified sender, required for proactive sends. */
 export async function latestPhotonRoute(ownerId: string): Promise<PhotonRoute | null> {
   const rows = await asService((tx) => tx<{ route: PhotonRoute | null }[]>`
