@@ -167,12 +167,52 @@ export function trainPolicy(
 }
 
 export function artifactHash(a: Omit<PolicyArtifact, "sha256">): string {
-  return createHash("sha256").update(JSON.stringify({ ...a, createdAt: undefined })).digest("hex");
+  const body = { ...a, createdAt: undefined, sha256: undefined };
+  const bytes = JSON.stringify(body, (_, value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]]));
+  });
+  return createHash("sha256").update(bytes).digest("hex");
 }
 
 export function loadArtifact(a: PolicyArtifact): Mlp {
   const { sha256, ...rest } = a;
-  if (artifactHash(rest) !== sha256) throw new Error(`artifact ${a.versionId} failed SHA-256 integrity check`);
+  function matchesLegacyHash(): boolean {
+    const body = { ...rest, createdAt: undefined };
+    if (createHash("sha256").update(JSON.stringify(body)).digest("hex") === sha256) return true;
+    function ordered<T extends object>(obj: T, keys: string[]): T {
+      const order = new Set([...keys, ...Object.keys(obj)]);
+      return Object.fromEntries([...order].filter((key) => Object.hasOwn(obj, key)).map((key) => [key, obj[key as keyof T]])) as T;
+    }
+    function* orders(keys: string[]): Generator<string[]> {
+      if (keys.length < 2) yield keys;
+      else for (const key of keys) {
+        for (const tail of orders(keys.filter((k) => k !== key))) yield [key, ...tail];
+      }
+    }
+    const { weights, ...metadata } = body;
+    const legacy = ordered(metadata, ["versionId", "parentVersionId", "featureSchema", "architecture", "normalization", "optimizer", "seed", "rewardVersion", "dataset", "metrics"]);
+    legacy.architecture = ordered(a.architecture, ["type", "input", "hidden", "output"]);
+    legacy.optimizer = ordered(a.optimizer, ["type", "learningRate", "huberDelta", "epochs", "batchSize"]);
+    legacy.metrics = ordered(a.metrics, ["trainLoss", "validationLoss", "parameterDelta", "parameterCount"]);
+    legacy.dataset = ordered(a.dataset, ["snapshotId", "transitions", "episodes", "families", "outcomes", "sourceModels", "sha256"]);
+    const serialized = ordered(weights, ["architecture", "inputSize", "hidden", "layers"]);
+    serialized.layers = weights.layers.map((layer) => ordered(layer, ["inSize", "outSize", "w", "b"]));
+    const suffix = Buffer.from(`,"weights":${JSON.stringify(serialized)}}`);
+    const { families, outcomes, sourceModels } = a.dataset;
+    const keys = [families, outcomes, sourceModels].map((counts) => Object.keys(counts));
+    if (keys.some((k) => k.length > 4) || suffix.length > 1_000_000) return false;
+    let attempts = 0;
+    for (const f of orders(keys[0]!)) for (const o of orders(keys[1]!)) for (const m of orders(keys[2]!)) {
+      if (++attempts > 576) return false;
+      legacy.dataset.families = ordered(families, f);
+      legacy.dataset.outcomes = ordered(outcomes, o);
+      legacy.dataset.sourceModels = ordered(sourceModels, m);
+      if (createHash("sha256").update(JSON.stringify(legacy).slice(0, -1)).update(suffix).digest("hex") === sha256) return true;
+    }
+    return false;
+  }
+  if (artifactHash(rest) !== sha256 && !matchesLegacyHash()) throw new Error(`artifact ${a.versionId} failed SHA-256 integrity check`);
   if (a.featureSchema !== FEATURE_SCHEMA) throw new Error(`artifact feature schema ${a.featureSchema} ≠ ${FEATURE_SCHEMA}`);
   return Mlp.deserialize(a.weights, a.seed);
 }

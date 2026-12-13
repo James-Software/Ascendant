@@ -3,10 +3,10 @@
  * (Notte browser for the organizer target, or an explicitly labeled development
  * fixture) → authoritative verification → receipt. Never retries an uncertain write.
  */
-import { runEpisode, type EpisodeResult, type StepRecord } from "../actor/episode";
+import { runEpisode, type StepRecord } from "../actor/episode";
 import { BaselinePolicy } from "../actor/policy";
 import { HeuristicProposer } from "../actor/heuristic-proposer";
-import { actorModelConfig, OpenAIProposer } from "../actor/llm-proposer";
+import { actorModelConfig } from "../actor/llm-proposer";
 import type { HistoryEntry } from "../actor/types";
 import { asService } from "../db/client";
 import { loadIncumbent } from "../dreams/store";
@@ -72,7 +72,33 @@ async function reserveTransaction(task: TaskRow, amountMinor: number): Promise<b
   });
 }
 
-export async function runTask(taskId: string, heartbeat: () => Promise<void>): Promise<void> {
+export function maintainLease(heartbeat: () => Promise<void | boolean>) {
+  let lost = false;
+  let pending: Promise<void> | null = null;
+  function renew() {
+    if (lost || pending) return;
+    pending = Promise.resolve().then(heartbeat).then((ok) => {
+      if (ok === false) lost = true;
+    }, () => {
+      lost = true;
+    }).finally(() => { pending = null; });
+  }
+  const timer = setInterval(renew, 10_000);
+  async function check() {
+    await pending;
+    if (lost) throw new Error("Live task lease lost");
+  }
+  return {
+    check,
+    heartbeat: async () => {
+      renew();
+      await check();
+    },
+    stop: () => clearInterval(timer),
+  };
+}
+
+export async function runTask(taskId: string, heartbeat: () => Promise<void | boolean>): Promise<void> {
   const [task] = await asService((tx) => tx<TaskRow[]>`select * from public.tasks where id = ${taskId}`);
   if (!task) return;
   if (task.status === "running" || task.status === "verifying") {
@@ -83,20 +109,37 @@ export async function runTask(taskId: string, heartbeat: () => Promise<void>): P
     return;
   }
   if (task.status !== "queued") return;
-  await asService((tx) => tx`update public.tasks set status = 'running' where id = ${taskId}`);
+  const [claimed] = await asService((tx) => tx<TaskRow[]>`
+    update public.tasks t set status = 'running' from public.agents a
+    where t.id = ${taskId} and t.status = 'queued' and t.agent_id = a.id and t.owner_id = a.owner_id
+      and a.preferences->'paused' is distinct from 'true'::jsonb returning t.*`);
+  if (!claimed) {
+    await asService((tx) => tx`
+      insert into public.task_events (task_id, owner_id, kind, payload)
+      select t.id, t.owner_id, 'skipped', '{"reason":"paused"}'::jsonb from public.tasks t
+      join public.agents a on a.id = t.agent_id
+      where t.id = ${taskId} and t.status = 'queued' and a.preferences->'paused' = 'true'::jsonb`);
+    return;
+  }
+  await executeTask(claimed, heartbeat);
+}
 
-  const incumbent = await asService((tx) => loadIncumbent(tx, task.agent_id));
-  const policyArtifact = incumbent.policyVersion !== "baseline"
-    ? (await asService((tx) => tx<{ artifact: PolicyArtifact }[]>`select artifact from public.policy_artifacts where version_id = ${incumbent.policyVersion}`))[0]?.artifact ?? null
-    : null;
-
+async function executeTask(task: TaskRow, heartbeat: () => Promise<void | boolean>) {
+  const taskId = task.id;
+  const lease = maintainLease(heartbeat);
   let actor: SmolActor | null = null;
   let world: World | NotteWorld | null = null;
   let traps: string[] = [];
   const startedAt = Date.now();
   try {
+    const incumbent = await asService((tx) => loadIncumbent(tx, task.agent_id));
+    const policyArtifact = incumbent.policyVersion !== "baseline"
+      ? (await asService((tx) => tx<{ artifact: PolicyArtifact }[]>`select artifact from public.policy_artifacts where version_id = ${incumbent.policyVersion}`))[0]?.artifact
+      : null;
+    if (policyArtifact === undefined) throw new Error("Assigned policy disappeared before VM startup");
     const spec = proposerSpec(task.target_kind);
     await event(taskId, task.owner_id, "vm_starting", { target: smolTarget(), proposer: spec.kind === "llm" ? `${spec.model} (${spec.effort})` : "heuristic-v1 (deterministic stand-in)" });
+    await lease.check();
     actor = await SmolActor.start({ proposer: spec, policy: policyArtifact, labels: { task: taskId.slice(0, 8) } });
     await asService((tx) => tx`update public.tasks set provider_ids = provider_ids || ${tx.json({ vm_id: actor!.vmId, vm_target: actor!.target })} where id = ${taskId}`);
     await event(taskId, task.owner_id, "vm_started", { vmId: actor.vmId, target: actor.target, network: spec.kind === "llm" ? "api.openai.com only" : "denied" });
@@ -104,9 +147,9 @@ export async function runTask(taskId: string, heartbeat: () => Promise<void>): P
     if (task.target_kind === "organizer_target") {
       const target = organizerTarget();
       if (!target) throw new Error("No organizer target configured (ORGANIZER_TARGET_JSON)");
-      const nw = new NotteWorld(target, { instruction: task.instruction, mandate: task.mandate, facts: task.mandate.facts ?? {} });
-      await nw.start();
+      const nw = new NotteWorld(target, { instruction: task.instruction, mandate: task.mandate, facts: task.mandate.facts ?? {} }, lease.check);
       world = nw;
+      await nw.start();
       await asService((tx) => tx`update public.tasks set provider_ids = provider_ids || ${tx.json({ notte_session_id: nw.evidence.sessionId, notte_viewer_url: nw.evidence.viewerUrl })} where id = ${taskId}`);
       await event(taskId, task.owner_id, "browser_started", { notteSessionId: nw.evidence.sessionId, viewerUrl: nw.evidence.viewerUrl });
     } else {
@@ -123,37 +166,43 @@ export async function runTask(taskId: string, heartbeat: () => Promise<void>): P
       { runId: taskId, userId: task.owner_id, vmId: actor.vmId, notteSessionId: w instanceof NotteWorld ? (w.evidence.sessionId ?? undefined) : undefined, policyVersion: incumbent.policyVersion },
       async (trace) => {
         const decide = actor!.decider();
-        let lastBeat = Date.now();
-        return runEpisode(w as World, traps, {
+        return runEpisode(w, traps, {
           proposer: new HeuristicProposer(),
           policy: new BaselinePolicy(),
           playbook: incumbent.playbook,
           allowedHosts: w instanceof NotteWorld ? w.target.allowedHosts : [],
-          decide: (ctx, k) => trace.span("actor.decide", "llm", { step: ctx.history.length, "smol.vm_id": actor!.vmId, "ascendant.policy_version": incumbent.policyVersion }, () => decide(ctx, k)),
-          beforeCommit: (amount) => reserveTransaction(task, amount),
+          decide: async (ctx, k) => {
+            await lease.check();
+            const result = await trace.span("actor.decide", spec.kind === "llm" ? "llm" : "span", { step: ctx.history.length, "smol.vm_id": actor!.vmId, "ascendant.policy_version": incumbent.policyVersion }, () => decide(ctx, k));
+            await lease.check();
+            return result;
+          },
+          beforeCommit: async (amount) => {
+            await lease.heartbeat();
+            const reserved = await reserveTransaction(task, amount);
+            await lease.check();
+            return reserved;
+          },
           onStep: async (s: StepRecord, h: HistoryEntry) => {
-            if (Date.now() - lastBeat > 10_000) {
-              lastBeat = Date.now();
-              await heartbeat();
-            }
-            await trace.span(`step.${h.action.type}`, "tool", { step: s.t, action: h.action.type, allowed: !h.denied, deny_code: h.denied?.code ?? "", committed: !!h.committed, reward: s.reward }, async () => {});
-            await event(taskId, task.owner_id, h.denied ? "gate_denied" : "step", {
+            await lease.check();
+            await trace.span(`step.${h.action.type}`, "tool", { step: s.t, action: h.action.type, allowed: !h.denied, deny_code: h.denied?.code ?? "", committed: !!h.committed, reward: s.reward }, () => event(taskId, task.owner_id, h.denied ? "gate_denied" : "step", {
               step: s.t,
               url: redact(h.url),
               action: redact(h.description),
               executed: h.executed,
               committed: !!h.committed,
-              denied: h.denied ?? null,
+              denied: h.denied ? { code: h.denied.code, reason: redact(h.denied.reason) } : null,
               candidates: s.candidates.map((c) => ({ description: redact(c.description), proposerScore: c.proposerScore, policyScore: c.policyScore })),
               chosen: s.chosen,
-            });
+            }));
           },
         });
       },
     );
-    const ep = result as EpisodeResult;
+    const ep = result;
     if (w instanceof NotteWorld) await w.stop();
     const url = traceId ? await traceUrl(traceId) : null;
+    await lease.check();
     const inferenceMicros = ep.usage.reduce((s, u) => s + u.costMicros, 0);
     const grade = ep.grade;
     const verifiedBy = grade.details["verification"] ?? (task.target_kind === "dev_fixture" ? "fixture_grader" : "unverified");
@@ -216,18 +265,25 @@ export async function runTask(taskId: string, heartbeat: () => Promise<void>): P
     });
     await event(taskId, task.owner_id, "finished", { status, outcome: grade.outcome, traceId, traceUrl: url });
   } catch (err) {
-    const msg = (err as Error).message.slice(0, 500);
+    const uncertain = world instanceof NotteWorld && world.writeAttempted;
+    const msg = uncertain ? "Browser write outcome uncertain; check the target before any retry" :
+      task.target_kind === "organizer_target" ? "Live task stopped without verified completion" : redact((err as Error).message);
     await asService(async (tx) => {
-      await tx`update public.tasks set status = 'failed', receipt = ${tx.json({ error: msg })}, completed_at = now() where id = ${taskId}`;
+      await tx`update public.tasks set status = ${uncertain ? "unverified" : "failed"}, receipt = ${tx.json({ error: msg })}, completed_at = now()
+               where id = ${taskId} and status in ('running','verifying')`;
       await tx`update public.usage_ledger set status = 'uncertain' where ref_type = 'task' and ref_id = ${taskId} and status = 'reserved'`;
     });
     await event(taskId, task.owner_id, "error", { message: msg });
-    throw err;
+    throw new Error(msg);
   } finally {
-    if (world instanceof NotteWorld) await world.stop().catch(() => {});
-    if (actor) {
-      await actor.stop();
-      await event(taskId, task.owner_id, "vm_stopped", { vmId: actor.vmId });
+    try {
+      if (world instanceof NotteWorld) await world.stop().catch(() => {});
+      if (actor) {
+        await actor.stop();
+        await event(taskId, task.owner_id, "vm_stopped", { vmId: actor.vmId });
+      }
+    } finally {
+      lease.stop();
     }
   }
 }
