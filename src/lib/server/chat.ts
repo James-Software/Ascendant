@@ -8,6 +8,7 @@ import { asService, asUser, type Tx } from "@/lib/db/client";
 import { enqueue } from "@/lib/jobs/queue";
 import { makeWorld, type Mandate } from "@/lib/worlds";
 import { amountMinor, fixtureRequest, paymentApproval, type Limits } from "@/app/api/chat/mandate";
+import { describeCall, placeCall, placeCallTool, TEST_FIRST_MESSAGE, TEST_PURPOSE, type PlaceCallResult } from "@/lib/calls/place-call";
 
 export function configuredAuth() {
   try {
@@ -53,6 +54,7 @@ export const workspace = cache(async (uid: string) => asUser(uid, async tx => {
   return {
     ...profile, paused: Boolean(profile.paused), recent: [...recent], activity: [...activity], running: running.count,
     next: next?.next_run_at.toISOString() ?? null, lesson: lesson?.text ?? null, configured: Boolean(process.env.OPENAI_API_KEY),
+    callMe: Boolean(process.env.ASCENDENCE_CALL_ME_NUMBER),
   };
 }));
 export type Workspace = Awaited<ReturnType<typeof workspace>>;
@@ -130,6 +132,7 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("rename"), id: z.uuid(), title: z.string().trim().min(1).max(120) }),
   z.object({ action: z.literal("archive"), id: z.uuid(), archived: z.boolean() }),
   z.object({ action: z.literal("delete"), id: z.uuid() }),
+  z.object({ action: z.literal("call_me"), id: z.uuid(), fresh: z.boolean(), clientId: z.uuid() }),
 ]);
 export type Command = z.infer<typeof commandSchema>;
 
@@ -167,7 +170,43 @@ async function decide(uid: string, input: Extract<Command, { action: "decide" }>
   });
 }
 
+/** Runs place_call once. Never retried. Returns the result and the metadata to store with it. */
+async function runCall(uid: string, args: unknown) {
+  const result: PlaceCallResult = await withinRateLimit(`call:${uid}`, 3)
+    ? await placeCall(args)
+    : { status: "refused", reason: "Too many calls. Try again in a minute." };
+  const call = result.status === "dispatched"
+    ? { status: result.status, conversation_id: result.conversation_id, sip_call_id: result.sip_call_id, http_status: result.http_status, to_number: result.to_number }
+    : result;
+  return { result, metadata: { kind: "place_call", call } };
+}
+
+/** "Call me" button: the same place_call tool, with the configured number. */
+async function callMe(uid: string, input: Extract<Command, { action: "call_me" }>) {
+  const to = process.env.ASCENDENCE_CALL_ME_NUMBER?.trim();
+  if (!to) throw new ChatError("Call me isn't set up. Add ASCENDENCE_CALL_ME_NUMBER on the server.");
+  const fresh = await asService(async tx => {
+    const [agent] = await tx<{ id: string }[]>`select id from public.agents where owner_id=${uid} for update`;
+    if (input.fresh) {
+      await tx`insert into public.conversations (id, owner_id, agent_id, title)
+        values (${input.id},${uid},${agent.id},'Call me') on conflict (id) do nothing`;
+    }
+    const [conversation] = await tx`update public.conversations set archived=false
+      where id=${input.id} and owner_id=${uid} and agent_id=${agent.id} returning id`;
+    if (!conversation) throw new ChatError("Conversation not found.");
+    const [message] = await tx`insert into public.messages (conversation_id, owner_id, role, content, client_id)
+      values (${input.id},${uid},'user','Call me',${input.clientId}) on conflict (conversation_id, client_id) do nothing returning id`;
+    return Boolean(message);
+  });
+  if (!fresh) return;
+  const { result, metadata } = await runCall(uid, { to_number: to, purpose: TEST_PURPOSE, first_message: TEST_FIRST_MESSAGE });
+  await asService(tx => tx`insert into public.messages (conversation_id,owner_id,role,content,status,metadata,created_at)
+    select id,${uid},'event',${describeCall(result)},'complete',${tx.json(metadata)},clock_timestamp()
+    from public.conversations where id=${input.id} and owner_id=${uid}`);
+}
+
 export async function change(uid: string, input: Exclude<Command, { action: "send" }>) {
+  if (input.action === "call_me") return callMe(uid, input);
   if (input.action === "decide") return decide(uid, input);
   if (input.action === "delete") {
     return asService(async tx => {
@@ -236,10 +275,10 @@ async function prepare(uid: string, input: Send) {
     const history = await tx<{ role: "user" | "assistant"; content: string }[]>`
       select role,content from public.messages where conversation_id=${id} and owner_id=${uid}
         and role in ('user','assistant') and status='complete' order by created_at desc limit 12`;
-    const instructions = `You are ${agent.name}, a ${agent.tone} personal assistant in Ascendence. Respond in plain text. You cannot perform actions or give approvals through model replies. Never claim to have taken an action. To request a test chore, the user can send exactly “Pay my Bayview Power bill (fixture)” and approve its inline request.`;
+    const instructions = `You are ${agent.name}, a ${agent.tone} personal assistant in Ascendence. Respond in plain text. You cannot give approvals through model replies. Your only action is the place_call tool, which phones a number from the Ascendence line. Use it only when the user asks you to call someone or to be called, with the number in E.164 and a short purpose. Ask for the number if you don't have it. Never use a call to pay, buy, cancel, or change an account; those need the user's approval in the web app. Call at most once per message and never retry a call. The app reports the call result; never claim a call rang, connected, or was answered. To request a test chore, the user can send exactly “Pay my Bayview Power bill (fixture)” and approve its inline request.`;
     const config = actorModelConfig("live");
     const messages = history.reverse();
-    const maxInput = Buffer.byteLength(JSON.stringify(messages) + instructions) + 1024;
+    const maxInput = Buffer.byteLength(JSON.stringify(messages) + instructions + JSON.stringify(placeCallTool)) + 1024;
     const reserved = costMicros(config.model, maxInput, 0, config.maxOutputTokens);
     const [budget] = await tx`select compute_cap_micros from public.spending_limits where owner_id=${uid} for update`;
     const [used] = await tx`select coalesce(sum(case when status='settled' then settled else reserved end),0) as total
@@ -265,22 +304,38 @@ export async function send(uid: string, input: Send, signal: AbortSignal) {
       let content = "";
       let status = "error";
       let cost: number | null = null;
+      let call: string | null = null;
+      let metadata: Awaited<ReturnType<typeof runCall>>["metadata"] | null = null;
       try {
         const client = new OpenAI({ timeout: config.timeoutMs, maxRetries: 0 });
         const reply = await client.responses.create({
           model: config.model, input: messages, instructions, stream: true, store: false,
           max_output_tokens: config.maxOutputTokens, reasoning: { effort: config.effort as "medium" },
+          tools: [placeCallTool], parallel_tool_calls: false,
         }, { signal: combined });
         for await (const event of reply) {
           if (event.type === "response.output_text.delta" || event.type === "response.refusal.delta") {
             content += event.delta;
             controller.enqueue(encoder.encode(event.delta));
           }
+          if (event.type === "response.output_item.done" && event.item.type === "function_call" && event.item.name === "place_call") {
+            call ??= event.item.arguments;
+          }
           if (event.type === "response.completed" || event.type === "response.incomplete") {
             const usage = event.response.usage;
             if (usage) cost = costMicros(config.model, usage.input_tokens, usage.input_tokens_details.cached_tokens, usage.output_tokens);
             if (event.type === "response.completed" && content) status = "complete";
           }
+        }
+        if (call !== null && !combined.aborted) {
+          let args: unknown = null;
+          try { args = JSON.parse(call); } catch {}
+          const ran = await runCall(uid, args);
+          metadata = ran.metadata;
+          const line = describeCall(ran.result);
+          controller.enqueue(encoder.encode(`${content ? "\n\n" : ""}${line}`));
+          content = content ? `${content}\n\n${line}` : line;
+          status = "complete";
         }
       } catch {
         status = combined.aborted ? "stopped" : "error";
@@ -289,8 +344,8 @@ export async function send(uid: string, input: Send, signal: AbortSignal) {
         await asService(async tx => {
           await tx`update public.usage_ledger set status=${cost === null ? "uncertain" : "settled"}, settled=${cost ?? 0}, updated_at=now()
             where id=${entryId} and owner_id=${uid}`;
-          await tx`insert into public.messages (conversation_id,owner_id,role,content,status)
-            select id,${uid},${content ? "assistant" : "system"},${content.slice(0, 20000) || (status === "stopped" ? "Reply stopped." : "The model couldn’t reply.")},${status}
+          await tx`insert into public.messages (conversation_id,owner_id,role,content,status,metadata)
+            select id,${uid},${content ? "assistant" : "system"},${content.slice(0, 20000) || (status === "stopped" ? "Reply stopped." : "The model couldn’t reply.")},${status},${tx.json(metadata ?? {})}
             from public.conversations where id=${input.id} and owner_id=${uid}`;
         });
         if (!combined.aborted) controller.close();
