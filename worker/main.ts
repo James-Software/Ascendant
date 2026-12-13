@@ -48,7 +48,9 @@ function rolloutProposer() {
 
 async function handle(job: Job, pool: { lease: number }, workerId: string) {
   const beat = async () => {
-    await heartbeat(job.id, workerId, pool.lease);
+    if (!(await heartbeat(job.id, workerId, pool.lease))) {
+      throw new Error("Worker no longer owns the job lease");
+    }
   };
   switch (job.kind) {
     case "dream_session": {
