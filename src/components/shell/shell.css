@@ -247,17 +247,20 @@
 .shell-dialog[data-state="closed"] { animation-name: shell-dialog-exit; animation-duration: 180ms; }
 .shell-tip[data-state="delayed-open"] { animation: shell-tooltip 125ms var(--ease-out); }
 .shell-tip[data-state="closed"] { animation: shell-tooltip-exit 100ms var(--ease-out); }
-:root[data-input="key"] :is(.shell-menu,.shell-tip,.shell-dialog,.shell-mobile,.shell-overlay,.shell-drawer,.shell-sheet,.shell-evidence-view) {
+:root[data-input="key"] :is(.shell-menu,.shell-tip,.shell-dialog,.shell-overlay:not([data-keyboard]),.shell-evidence-view),
+[data-keyboard="true"] {
   animation: none !important;
   transition: none !important;
 }
 :root[data-input="key"] button:active { transform: none; }
 @media (prefers-reduced-motion: reduce) {
-  :root:not([data-input="key"]) :is(.shell-menu,.shell-tip,.shell-dialog,.shell-mobile,.shell-overlay,.shell-drawer,.shell-sheet) {
+  :root:not([data-input="key"]) :is(.shell-menu,.shell-tip,.shell-dialog,.shell-overlay:not([data-keyboard])),
+  :is(.shell-mobile,.shell-overlay,.shell-drawer,.shell-sheet)[data-keyboard="false"] {
     transform: none !important;
     animation: shell-fade 150ms var(--ease-out) !important;
   }
-  :root:not([data-input="key"]) [data-state="closed"]:is(.shell-menu,.shell-tip,.shell-dialog,.shell-mobile,.shell-overlay,.shell-drawer,.shell-sheet) {
+  :root:not([data-input="key"]) [data-state="closed"]:is(.shell-menu,.shell-tip,.shell-dialog,.shell-overlay:not([data-keyboard])),
+  [data-state="closed"]:is(.shell-mobile,.shell-overlay,.shell-drawer,.shell-sheet)[data-keyboard="false"] {
     animation-name: shell-fade-exit !important;
   }
 }

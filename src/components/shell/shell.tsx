@@ -17,6 +17,8 @@ export function Shell({ initial, dev, children }: { initial: Workspace; dev: boo
   const tab = params.get("view") ?? (evidence === "activity" ? "Activity" : "Evidence");
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileKeyboard, setMobileKeyboard] = useState(false);
+  const [evidenceKeyboard, setEvidenceKeyboard] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [data, setData] = useState(initial);
   const [offline, setOffline] = useState(false);
@@ -38,6 +40,9 @@ export function Shell({ initial, dev, children }: { initial: Workspace; dev: boo
 
   const openEvidence = useCallback((id: string | null, section = "Evidence") => {
     const url = new URL(location.href);
+    if (Boolean(id) !== url.searchParams.has("evidence")) {
+      setEvidenceKeyboard(document.documentElement.dataset.input === "key");
+    }
     if (id) {
       if (!url.searchParams.has("evidence")) focus.current = document.activeElement as HTMLElement;
       url.searchParams.set("evidence", id);
@@ -53,8 +58,10 @@ export function Shell({ initial, dev, children }: { initial: Workspace; dev: boo
     openEvidence(evidence ? null : task?.id ?? "activity", task ? "Evidence" : "Activity");
   }, [data.activity, evidence, openEvidence, pathname]);
   const toggleSidebar = useCallback(() => {
-    if (matchMedia(mobileQuery).matches) setMobileOpen(open => !open);
-    else setCollapsed(value => !value);
+    if (matchMedia(mobileQuery).matches) {
+      setMobileKeyboard(document.documentElement.dataset.input === "key");
+      setMobileOpen(open => !open);
+    } else setCollapsed(value => !value);
   }, []);
 
   useLayoutEffect(() => {
@@ -80,7 +87,10 @@ export function Shell({ initial, dev, children }: { initial: Workspace; dev: boo
           search.focus();
         } else {
           searchOnOpen.current = true;
-          if (narrow) setMobileOpen(true);
+          if (narrow) {
+            setMobileKeyboard(true);
+            setMobileOpen(true);
+          }
         }
       }
       if (event.key === "]" && !(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) toggleEvidence();
@@ -94,16 +104,21 @@ export function Shell({ initial, dev, children }: { initial: Workspace; dev: boo
     };
   }, [toggleEvidence, toggleSidebar]);
 
-  const side = <Sidebar close={() => setMobileOpen(false)} dev={dev} />;
+  function openNavigation(open: boolean) {
+    setMobileKeyboard(document.documentElement.dataset.input === "key");
+    setMobileOpen(open);
+  }
+  const side = <Sidebar close={() => openNavigation(false)} dev={dev} />;
   return (
     <ShellContext.Provider value={{ data, refresh, show: openEvidence }}>
       <div className="shell-root tabular">
         {chat && <a href="#composer" className="shell-skip">Skip to composer</a>}
         {!collapsed && !mobile && <aside className="hidden md:block">{side}</aside>}
-        {mobile && <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
+        {mobile && <Dialog.Root open={mobileOpen} onOpenChange={openNavigation}>
           <Dialog.Portal>
-            <Dialog.Overlay className="shell-overlay" />
+            <Dialog.Overlay className="shell-overlay" data-keyboard={mobileKeyboard} />
             <Dialog.Content className="shell-mobile" aria-describedby={undefined}
+              data-keyboard={mobileKeyboard}
               onOpenAutoFocus={e => {
                 e.preventDefault();
                 if (searchOnOpen.current) document.getElementById("chat-search")?.focus();
@@ -134,7 +149,7 @@ export function Shell({ initial, dev, children }: { initial: Workspace; dev: boo
             {children}
           </div>
         </div>
-        <EvidenceDrawer id={evidence} tab={tab} close={() => openEvidence(null)}
+        <EvidenceDrawer id={evidence} tab={tab} keyboard={evidenceKeyboard} close={() => openEvidence(null)}
           returnFocus={() => (focus.current?.isConnected ? focus.current : document.getElementById("evidence-toggle"))?.focus()} />
       </div>
     </ShellContext.Provider>

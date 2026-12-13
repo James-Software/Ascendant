@@ -63,11 +63,12 @@ function TaskEvidence({ id, tab }: { id: string; tab: string }) {
 type Props = {
   id: string | null;
   tab: string;
+  keyboard: boolean;
   close: () => void;
   returnFocus: () => void;
 };
 
-export function EvidenceDrawer({ id, tab, close, returnFocus }: Props) {
+export function EvidenceDrawer({ id, tab, keyboard, close, returnFocus }: Props) {
   const { data, show } = useShell();
   const mobile = useMedia("(max-width: 767px)");
   const docked = useMedia("(min-width: 1280px)");
@@ -107,6 +108,7 @@ export function EvidenceDrawer({ id, tab, close, returnFocus }: Props) {
   </>;
   const props = {
     "aria-describedby": undefined,
+    "data-keyboard": keyboard,
     onOpenAutoFocus: (event: Event) => { event.preventDefault(); heading.current?.focus(); },
     onCloseAutoFocus: (event: Event) => { event.preventDefault(); returnFocus(); },
   };
@@ -114,7 +116,7 @@ export function EvidenceDrawer({ id, tab, close, returnFocus }: Props) {
   if (mobile) return (
     <Drawer.Root {...control} autoFocus>
       <Drawer.Portal>
-        <Drawer.Overlay className="shell-overlay" />
+        <Drawer.Overlay className="shell-overlay" data-keyboard={keyboard} />
         <Drawer.Content {...props} className="shell-sheet">
           <Drawer.Handle className="my-3" />{content}
         </Drawer.Content>
@@ -125,7 +127,7 @@ export function EvidenceDrawer({ id, tab, close, returnFocus }: Props) {
     <Dialog.Root {...control} modal={!docked}>
       {id && docked && <div style={{ width, flexShrink: 0 }} />}
       <Dialog.Portal>
-        {!docked && <Dialog.Overlay className="shell-overlay" />}
+        {!docked && <Dialog.Overlay className="shell-overlay" data-keyboard={keyboard} />}
         <Dialog.Content {...props} style={{ width }} className="shell-drawer"
           onInteractOutside={event => { if (docked) event.preventDefault(); }}>
           <div className="shell-resize" role="separator" aria-label="Evidence width" aria-orientation="vertical"
