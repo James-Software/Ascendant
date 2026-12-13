@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Channels · Ascendence" };
 export const dynamic = "force-dynamic";
 
 type StatusRow = { provider: string; status: string; detail: Record<string, unknown>; checked_at: Date };
-type BindingRow = { id: string; channel: "photon" | "email"; handle: string; verified: boolean; code_live: boolean; created_at: Date };
+type BindingRow = { id: string; channel: "photon" | "email"; handle: string; verified: boolean; code_live: boolean; texted: boolean; created_at: Date };
 type EventRow = { event_id: string; received_at: Date; status: string | null; reason: string | null };
 
 export default async function ChannelsPage() {
@@ -34,7 +34,8 @@ export default async function ChannelsPage() {
     [statuses, bindings] = await asUser(user.id, async (tx) => [
       await tx<StatusRow[]>`select provider, status, detail, checked_at from public.provider_status where provider in ('photon','primitive')`,
       await tx<BindingRow[]>`select id, channel, handle, verified, created_at,
-                coalesce(nullif(split_part(verify_code_hash, '$', 2), '')::bigint > extract(epoch from now()), false) as code_live
+                coalesce(nullif(split_part(verify_code_hash, '$', 2), '')::bigint > extract(epoch from now()), false) as code_live,
+                verify_code_hash is null as texted
          from public.channel_bindings order by created_at`,
     ]);
     inbox = await listInbox(user.id, 25);
@@ -214,7 +215,7 @@ function Bindings({ rows }: { rows: BindingRow[] }) {
   return (
     <ul className="divide-y divide-border rounded-md border border-border text-[13px]">
       {rows.map((b) => {
-        const state = b.verified ? "verified" : b.code_live ? "waiting for code" : "code expired";
+        const state = b.verified ? "verified" : b.texted ? "texted, waiting for a reply" : b.code_live ? "waiting for code" : "code expired";
         return (
           <li key={b.id} className="flex items-center justify-between gap-3 px-3 py-2">
             <span className="font-mono">{b.handle}</span>
