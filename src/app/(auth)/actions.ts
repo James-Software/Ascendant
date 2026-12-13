@@ -1,0 +1,41 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { authMode, devSignIn, devSignUp, signOut, supabaseServer } from "@/lib/auth/session";
+import { withinRateLimit } from "@/lib/server/chat";
+import { createHash } from "node:crypto";
+
+export async function authenticate(signup: boolean, _previous: string, data: FormData) {
+  const input = z.object({
+    name: z.string().trim().min(signup ? 1 : 0).max(80).default(""),
+    email: z.email().max(254),
+    password: z.string().min(signup ? 8 : 1).max(256),
+  }).safeParse(Object.fromEntries(data));
+  if (!input.success) return "Check your email, name and password.";
+  const { email, name, password } = input.data;
+  const failure = signup ? "Couldn’t create the account. Try signing in instead." : "Couldn’t sign in. Check your email and password.";
+  try {
+    const key = createHash("sha256").update(email.toLowerCase()).digest("hex");
+    if (!await withinRateLimit(`auth:${key}`, 8)) return "Too many attempts. Try again in a minute.";
+    if (authMode() === "dev") {
+      if (signup) await devSignUp(email, password, name);
+      else if (!await devSignIn(email, password)) return failure;
+    } else {
+      const { auth } = await supabaseServer();
+      const result = signup
+        ? await auth.signUp({ email, password, options: { data: { display_name: name } } })
+        : await auth.signInWithPassword({ email, password });
+      if (result.error) return failure;
+      if (!result.data.session) return "Check your email to confirm your account, then sign in.";
+    }
+  } catch {
+    return "Couldn’t access your account. Check the service connection or try signing in.";
+  }
+  redirect("/");
+}
+
+export async function logout() {
+  await signOut();
+  redirect("/sign-in");
+}
