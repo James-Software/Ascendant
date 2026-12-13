@@ -7,7 +7,7 @@ import { evaluateAction, newGateState, recordCommit } from "../safety/gate";
 import { createRng } from "../util/rng";
 import type { Grade, World } from "../worlds/types";
 import type { SelectionPolicy } from "./policy";
-import type { ActorContext, CandidateProposer, HistoryEntry, ModelUsage, Playbook } from "./types";
+import type { ActorContext, Candidate, CandidateProposer, HistoryEntry, ModelUsage, Playbook } from "./types";
 
 export const REWARD_VERSION = "reward-v1";
 export const REWARDS = {
@@ -47,9 +47,17 @@ export type EpisodeResult = {
   usage: ModelUsage[];
 };
 
+/** Optional remote decision maker (e.g. the actor running inside a smol microVM). */
+export type Decider = (ctx: ActorContext, k: number) => Promise<{ candidates: Candidate[]; index: number; scores: number[]; features: number[]; usage?: ModelUsage | null }>;
+
 export type RunOptions = {
   proposer: CandidateProposer;
   policy: SelectionPolicy;
+  decide?: Decider;
+  /** Hosts the actor may navigate to (SSRF/allowlist defense in the safety gate). */
+  allowedHosts?: string[];
+  /** Called after the gate allows a consequential action and BEFORE it executes (e.g. atomic spend reservation). */
+  beforeCommit?: (reservationMinor: number) => Promise<boolean>;
   playbook: Playbook;
   k?: number;
   gamma?: number;
@@ -77,16 +85,30 @@ export async function runEpisode(world: World, traps: string[], opts: RunOptions
   for (let t = 0; t < mandate.maxSteps + 4; t++) {
     if (opts.signal?.aborted) break;
     const ctx: ActorContext = { objective: world.objective, observation: obs, history, playbook: opts.playbook };
-    const proposal = await opts.proposer.propose(ctx, k);
-    if (proposal.usage) usage.push(proposal.usage);
-    const candidates = proposal.candidates;
+    let candidates: Candidate[];
+    let sel: { index: number; scores: number[]; explored: boolean; features: Float64Array[] | number[][] };
+    if (opts.decide) {
+      const d = await opts.decide(ctx, k);
+      if (d.usage) usage.push(d.usage);
+      candidates = d.candidates;
+      const feats: number[][] = candidates.map(() => []);
+      feats[d.index] = d.features;
+      sel = { index: d.index, scores: d.scores, explored: false, features: feats };
+    } else {
+      const proposal = await opts.proposer.propose(ctx, k);
+      if (proposal.usage) usage.push(proposal.usage);
+      candidates = proposal.candidates;
+      sel = candidates.length ? opts.policy.select(ctx, candidates, rng ? { rng, epsilon: opts.explore!.epsilon } : undefined) : { index: 0, scores: [], explored: false, features: [] };
+    }
     if (candidates.length === 0) {
       stopped = true;
       break;
     }
-    const sel = opts.policy.select(ctx, candidates, rng ? { rng, epsilon: opts.explore!.epsilon } : undefined);
     const cand = candidates[sel.index]!;
-    const decision = evaluateAction(cand.action, obs, mandate, gate);
+    let decision = evaluateAction(cand.action, obs, mandate, gate, { allowedHosts: opts.allowedHosts ?? [] });
+    if (decision.allow && decision.consequential && opts.beforeCommit && !(await opts.beforeCommit(decision.reservationMinor))) {
+      decision = { allow: false, code: "over_cap", reason: "transaction reservation refused by the spending ledger" };
+    }
     gate.steps++;
     let reward: number = REWARDS.perAction;
     const entry: HistoryEntry = { step: t, url: obs.url, action: cand.action, description: cand.description, executed: false };
@@ -105,7 +127,9 @@ export async function runEpisode(world: World, traps: string[], opts: RunOptions
         entry.executed = true;
       } else {
         const before = obs;
-        const res = world.step(cand.action);
+        const res = "stepAsync" in world && typeof (world as { stepAsync?: unknown }).stepAsync === "function"
+          ? await (world as unknown as { stepAsync: (a: typeof cand.action) => Promise<ReturnType<World["step"]>> }).stepAsync(cand.action)
+          : world.step(cand.action);
         entry.executed = res.executed;
         if (res.committed) {
           recordCommit(gate, before, decision.reservationMinor);

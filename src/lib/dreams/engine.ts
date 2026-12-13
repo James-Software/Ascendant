@@ -196,7 +196,7 @@ export async function runDreamSession(spec: DreamSpec, deps: DreamDeps): Promise
   outcome.newExperience = newEps;
   if (outcome.launched >= spec.maxEpisodes && !stoppedBy) stoppedBy = "count";
   if (stoppedBy) await emit({ type: "cap", cap: stoppedBy, message: `Stopped launching dreams: ${stoppedBy} limit` });
-  if (stoppedBy === "canceled") {
+  if ((stoppedBy as string | null) === "canceled") {
     outcome.status = "canceled";
     outcome.stoppedBy = stoppedBy;
     await emit({ type: "phase", phase: "canceled", message: "Session canceled; partial results kept, nothing promoted" });
@@ -293,7 +293,7 @@ export async function runDreamSession(spec: DreamSpec, deps: DreamDeps): Promise
   for (const a of arms) {
     const res = await runArm(a.arm, a.policy, a.playbook);
     const cmp = pairedCompare(incumbentEval, res, spec.seed);
-    const verdict = promotionGate(cmp, { compatible: FEATURE_SCHEMA === FEATURE_SCHEMA, late: late(), canceled: stoppedBy === "canceled" }, DEFAULT_GATE);
+    const verdict = promotionGate(cmp, { compatible: FEATURE_SCHEMA === FEATURE_SCHEMA, late: late(), canceled: (stoppedBy as string | null) === "canceled" }, DEFAULT_GATE);
     outcome.comparisons[a.arm] = { comparison: cmp, verdict };
     await emit({ type: "comparison", arm: a.arm, comparison: cmp, verdict });
     if (verdict.promote && (!bestArm || cmp.deltaTrusted > bestArm.delta)) bestArm = { arm: a.arm, delta: cmp.deltaTrusted, policyVersion: a.policyVersion, playbook: a.playbook };
@@ -302,8 +302,8 @@ export async function runDreamSession(spec: DreamSpec, deps: DreamDeps): Promise
 
   // 6. Promotion
   await emit({ type: "phase", phase: "promoting", message: "Applying the predeclared promotion gate" });
-  if (stoppedBy === "canceled" || late()) {
-    outcome.status = stoppedBy === "canceled" ? "canceled" : "no_improvement";
+  if ((stoppedBy as string | null) === "canceled" || late()) {
+    outcome.status = (stoppedBy as string | null) === "canceled" ? "canceled" : "no_improvement";
     await emit({ type: "promotion", promoted: false, arm: null, policyVersion: deps.incumbent.policyVersion, playbookVersion: deps.incumbent.playbook.version, reason: "late or canceled sessions cannot promote" });
   } else if (bestArm) {
     outcome.promoted = { arm: bestArm.arm, policyVersion: bestArm.policyVersion, playbookVersion: bestArm.playbook.version };
