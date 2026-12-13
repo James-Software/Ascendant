@@ -287,7 +287,7 @@ export async function processPhotonEvent(evt: PhotonEvent, tx: ChannelTx, deps: 
     const check = checkVerifyCode(binding.verify_code_hash, deps.bindingSecret, "photon", binding.handle, code, deps.nowSeconds);
     if (check !== "ok") return { status: "rejected", reason: `verify_code_${check}` };
     await tx.markVerified(binding.id);
-    return { status: "verified", ownerId: binding.owner_id, route, replyText: "This number is now linked to your Ascendant agent." };
+    return { status: "verified", ownerId: binding.owner_id, route, replyText: "This number is now linked to your Ascendence agent." };
   }
 
   const cmd = APPROVAL_COMMAND.exec(text);
@@ -305,7 +305,7 @@ export async function processPhotonEvent(evt: PhotonEvent, tx: ChannelTx, deps: 
     ownerId: binding.owner_id,
     conversationId: d.conversationId,
     route,
-    replyText: "Got it. Your request is in Ascendant. Anything that spends money or changes an account still needs your approval.",
+    replyText: "Got it. Your request is in Ascendence. Anything that spends money or changes an account still needs your approval.",
   };
 }
 

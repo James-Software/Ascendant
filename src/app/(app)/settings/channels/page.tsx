@@ -7,7 +7,7 @@ import { checkProvidersNow, removeBinding } from "./actions";
 import { BindingForm } from "./binding-form";
 import { ReplyForm } from "./reply-form";
 
-export const metadata: Metadata = { title: "Channels · Ascendant" };
+export const metadata: Metadata = { title: "Channels · Ascendence" };
 export const dynamic = "force-dynamic";
 
 type StatusRow = { provider: string; status: string; detail: Record<string, unknown>; checked_at: Date };

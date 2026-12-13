@@ -236,7 +236,7 @@ async function prepare(uid: string, input: Send) {
     const history = await tx<{ role: "user" | "assistant"; content: string }[]>`
       select role,content from public.messages where conversation_id=${id} and owner_id=${uid}
         and role in ('user','assistant') and status='complete' order by created_at desc limit 12`;
-    const instructions = `You are ${agent.name}, a ${agent.tone} personal assistant in Ascendant. Respond in plain text. You cannot perform actions or give approvals through model replies. Never claim to have taken an action. To request a test chore, the user can send exactly “Pay my Bayview Power bill (fixture)” and approve its inline request.`;
+    const instructions = `You are ${agent.name}, a ${agent.tone} personal assistant in Ascendence. Respond in plain text. You cannot perform actions or give approvals through model replies. Never claim to have taken an action. To request a test chore, the user can send exactly “Pay my Bayview Power bill (fixture)” and approve its inline request.`;
     const config = actorModelConfig("live");
     const messages = history.reverse();
     const maxInput = Buffer.byteLength(JSON.stringify(messages) + instructions) + 1024;

@@ -5,7 +5,7 @@ import { Providers } from "@/components/shell/providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Ascendant",
+  title: "Ascendence",
   description: "A personal agent that does real chores, dreams to improve, and shares validated lessons.",
 };
 
