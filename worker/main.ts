@@ -46,9 +46,9 @@ function rolloutProposer() {
   return { proposer: new HeuristicProposer(), worstCase: 0 };
 }
 
-async function handle(job: Job, pool: { lease: number }) {
+async function handle(job: Job, pool: { lease: number }, workerId: string) {
   const beat = async () => {
-    await heartbeat(job.id, WORKER_ID, pool.lease);
+    await heartbeat(job.id, workerId, pool.lease);
   };
   switch (job.kind) {
     case "dream_session": {
@@ -83,8 +83,9 @@ async function handle(job: Job, pool: { lease: number }) {
 async function loop(p: (typeof POOLS)[number], slot: number) {
   while (!stopping) {
     let job: Job | null = null;
+    const wid = `${WORKER_ID}#${p.pool}${slot}`;
     try {
-      job = await claim(p.pool, `${WORKER_ID}#${p.pool}${slot}`, p.lease);
+      job = await claim(p.pool, wid, p.lease);
     } catch (e) {
       log("claim error", (e as Error).message);
       await sleep(5000);
@@ -94,10 +95,9 @@ async function loop(p: (typeof POOLS)[number], slot: number) {
       await sleep(1000 + Math.random() * 500);
       continue;
     }
-    const wid = `${WORKER_ID}#${p.pool}${slot}`;
     log(`claimed ${job.kind} ${job.id} (attempt ${job.attempts})`);
     try {
-      await handle(job, p);
+      await handle(job, p, wid);
       await complete(job.id, wid);
       log(`done ${job.kind} ${job.id}`);
     } catch (e) {
