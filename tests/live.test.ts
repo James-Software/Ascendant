@@ -1,7 +1,27 @@
+import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { makeWorld } from "../worlds";
-import { NotteWorld, toMinor } from "./notte-world";
-import { maintainLease } from "./run-task";
+import { loadArtifact, trainPolicy } from "../src/lib/learning/train";
+import { makeWorld } from "../src/lib/worlds";
+import { NotteWorld, toMinor } from "../src/lib/live/notte-world";
+import { maintainLease } from "../src/lib/live/run-task";
+
+it("loads a reordered legacy checkpoint in the live actor but rejects modified weights or metadata", () => {
+  const { artifact, net } = trainPolicy([], {
+    snapshotId: "synthetic-test", transitions: 0, episodes: 0, families: { z: 0, a: 0 },
+    outcomes: { success: 0, failure: 0 }, sourceModels: { test: 0 }, sha256: "manifest",
+  }, { versionId: "legacy-test", rewardVersion: "test", config: { epochs: 0, hidden: [2] } });
+  const legacy = createHash("sha256").update(JSON.stringify({ ...artifact, createdAt: undefined, sha256: undefined })).digest("hex");
+  const stored = JSON.parse(JSON.stringify(artifact, (_, value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.entries(value).reverse());
+  }));
+  expect(loadArtifact(stored).parameterDistance(net)).toBe(0);
+  stored.sha256 = legacy;
+  expect(loadArtifact(stored).parameterDistance(net)).toBe(0);
+  expect(() => loadArtifact({ ...stored, extra: true })).toThrow(/integrity/);
+  stored.weights.layers[0].w[0] += 1;
+  expect(() => loadArtifact(stored)).toThrow(/integrity/);
+});
 
 describe("live task lease", () => {
   afterEach(() => vi.useRealTimers());
