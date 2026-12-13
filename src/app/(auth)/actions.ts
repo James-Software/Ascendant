@@ -29,7 +29,8 @@ export async function authenticate(signup: boolean, _previous: string, data: For
       if (result.error) return failure;
       if (!result.data.session) return "Check your email to confirm your account, then sign in.";
     }
-  } catch {
+  } catch (error) {
+    console.error("[auth] authenticate failed:", describeError(error));
     return "Couldn’t access your account. Check the service connection or try signing in.";
   }
   redirect("/");
@@ -38,4 +39,10 @@ export async function authenticate(signup: boolean, _previous: string, data: For
 export async function logout() {
   await signOut();
   redirect("/sign-in");
+}
+
+function describeError(error: unknown): string {
+  const e = error as { name?: string; code?: string; message?: string };
+  const message = String(e?.message ?? error).replace(/\/\/[^@\s]*@/g, "//***@");
+  return [e?.name, e?.code, message].filter(Boolean).join(" | ");
 }
