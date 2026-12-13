@@ -74,8 +74,8 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     const sb = await supabaseServer();
     const { data } = await sb.auth.getClaims();
     const sub = data?.claims?.sub;
-    if (!sub) return null;
-    return { id: sub, email: (data.claims.email as string | undefined) ?? null, mode };
+    if (sub) return { id: sub, email: (data.claims.email as string | undefined) ?? null, mode };
+    return guestFromCookie(mode);
   }
   const store = await cookies();
   const id = decodeDevSession(store.get(COOKIE)?.value);
@@ -83,6 +83,48 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const rows = await asService((tx) => tx<{ email: string }[]>`select email from auth.users where id = ${id}`);
   if (!rows.length) return null;
   return { id, email: rows[0]!.email, mode };
+}
+
+/* ---------------- access-code guests ---------------- */
+
+export const GUEST_EMAIL_DOMAIN = "guest.ascendence.invalid";
+
+/** True for the reserved guest addresses. `.invalid` never resolves, so no mail is ever sent to them. */
+export function isGuestEmail(email: string | null | undefined): boolean {
+  return !!email && email.toLowerCase().endsWith(`@${GUEST_EMAIL_DOMAIN}`);
+}
+
+/** The access code that opens a guest account. Override with ASCENDANT_ACCESS_CODE. */
+export function accessCode(env: Record<string, string | undefined> = process.env): string {
+  return (env.ASCENDANT_ACCESS_CODE?.trim() || "agent").toLowerCase();
+}
+
+export function accessCodeMatches(input: string, env: Record<string, string | undefined> = process.env): boolean {
+  const a = createHmac("sha256", "asc-access-code").update(input.trim().toLowerCase()).digest();
+  const b = createHmac("sha256", "asc-access-code").update(accessCode(env)).digest();
+  return timingSafeEqual(a, b);
+}
+
+/** Supabase mode: a signed session cookie is accepted only for access-code guest accounts. */
+async function guestFromCookie(mode: AuthMode): Promise<SessionUser | null> {
+  const store = await cookies();
+  const id = decodeDevSession(store.get(COOKIE)?.value);
+  if (!id) return null;
+  const rows = await asService((tx) => tx<{ email: string }[]>`select email from auth.users where id = ${id}`);
+  if (!rows.length || !isGuestEmail(rows[0]!.email)) return null;
+  return { id, email: rows[0]!.email, mode };
+}
+
+/** Creates a new guest account (provisioned by the on_auth_user_created trigger) and signs it in. */
+export async function guestSignIn(): Promise<string> {
+  const id = crypto.randomUUID();
+  const email = `guest-${id.slice(0, 8)}@${GUEST_EMAIL_DOMAIN}`;
+  await asService(
+    (tx) => tx`insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+               values (${id}, 'authenticated', 'authenticated', ${email}, now(), ${tx.json({ provider: "access_code" })}, ${tx.json({ display_name: "Guest" })}, now(), now())`,
+  );
+  await setDevCookie(id);
+  return id;
 }
 
 export async function requireUser(): Promise<SessionUser> {
@@ -149,6 +191,7 @@ export async function signOut() {
   if (authMode() === "supabase") {
     const sb = await supabaseServer();
     await sb.auth.signOut();
+    (await cookies()).delete(COOKIE);
     return;
   }
   (await cookies()).delete(COOKIE);

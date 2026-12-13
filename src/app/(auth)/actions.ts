@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { resolveAppOrigin } from "@/lib/auth/origin";
-import { authMode, devSignIn, devSignUp, signOut, supabaseServer } from "@/lib/auth/session";
+import { accessCodeMatches, authMode, devSignIn, devSignUp, guestSignIn, signOut, supabaseServer } from "@/lib/auth/session";
 import { withinRateLimit } from "@/lib/server/chat";
 import { createHash } from "node:crypto";
 
@@ -38,6 +38,22 @@ export async function authenticate(signup: boolean, _previous: string, data: For
   } catch (error) {
     console.error("[auth] authenticate failed:", describeError(error));
     return "Couldn’t access your account. Check the service connection or try signing in.";
+  }
+  redirect("/");
+}
+
+/** Access code: opens a fresh guest account with the normal defaults. */
+export async function enterAccessCode(_previous: string, data: FormData) {
+  const code = String(data.get("code") ?? "").slice(0, 64);
+  try {
+    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const key = createHash("sha256").update(ip).digest("hex");
+    if (!await withinRateLimit(`access:${key}`, 10)) return "Too many attempts. Try again in a minute.";
+    if (!accessCodeMatches(code)) return "That code didn’t work.";
+    await guestSignIn();
+  } catch (error) {
+    console.error("[auth] access code sign-in failed:", describeError(error));
+    return "Couldn’t open a guest account. Try again.";
   }
   redirect("/");
 }
