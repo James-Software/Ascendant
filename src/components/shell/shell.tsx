@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Activity, PanelLeft, PanelRight, Pause } from "lucide-react";
@@ -23,7 +23,8 @@ export function Shell({ initial, dev, children }: { initial: Workspace; dev: boo
   const focus = useRef<HTMLElement | null>(null);
   const navHeading = useRef<HTMLHeadingElement>(null);
   const searchOnOpen = useRef(false);
-  const mobile = useMedia("(max-width: 767px)");
+  const mobileQuery = "(max-width: 767px)";
+  const mobile = useMedia(mobileQuery);
   const chat = pathname === "/" || pathname.startsWith("/c/");
   const title = pathname.startsWith("/c/") ? data.recent.find(item => pathname === `/c/${item.id}`)?.title :
     sections.find(item => pathname === item.path || pathname.startsWith(`${item.path}/`))?.name;
@@ -52,9 +53,16 @@ export function Shell({ initial, dev, children }: { initial: Workspace; dev: boo
     openEvidence(evidence ? null : task?.id ?? "activity", task ? "Evidence" : "Activity");
   }, [data.activity, evidence, openEvidence, pathname]);
   const toggleSidebar = useCallback(() => {
-    if (mobile) setMobileOpen(open => !open);
+    if (matchMedia(mobileQuery).matches) setMobileOpen(open => !open);
     else setCollapsed(value => !value);
-  }, [mobile]);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!mobile && !collapsed && searchOnOpen.current) {
+      document.getElementById("chat-search")?.focus();
+      searchOnOpen.current = false;
+    }
+  }, [mobile, collapsed]);
 
   useEffect(() => {
     function key(event: KeyboardEvent) {
@@ -66,11 +74,13 @@ export function Shell({ initial, dev, children }: { initial: Workspace; dev: boo
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setCollapsed(false);
-        if (mobile && !mobileOpen) {
-          searchOnOpen.current = true;
-          setMobileOpen(true);
+        const narrow = matchMedia(mobileQuery).matches;
+        const search = document.getElementById("chat-search");
+        if (search?.getClientRects().length) {
+          search.focus();
         } else {
-          requestAnimationFrame(() => document.getElementById("chat-search")?.focus());
+          searchOnOpen.current = true;
+          if (narrow) setMobileOpen(true);
         }
       }
       if (event.key === "]" && !(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) toggleEvidence();
@@ -82,7 +92,7 @@ export function Shell({ initial, dev, children }: { initial: Workspace; dev: boo
       document.removeEventListener("keydown", key, true);
       document.removeEventListener("pointerdown", pointer, true);
     };
-  }, [mobile, mobileOpen, toggleEvidence, toggleSidebar]);
+  }, [toggleEvidence, toggleSidebar]);
 
   const side = <Sidebar close={() => setMobileOpen(false)} dev={dev} />;
   return (
