@@ -1,0 +1,164 @@
+.page {
+  max-width: 1040px;
+  padding: 40px 32px 64px;
+  margin-inline: auto;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(280px, 1fr);
+  gap: 64px;
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+.page h1 {
+  margin-bottom: 4px;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+.page h2, .dialog h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  font-size: 17px;
+  line-height: 26px;
+  letter-spacing: -.005em;
+  margin-bottom: 12px;
+}
+.page h2 svg {
+  color: var(--text-2);
+  width: 18px;
+  height: 18px;
+}
+.page section + section { margin-top: 40px; }
+.page p, .dialog p { color: var(--text-2); max-width: 65ch; }
+.page small, .page code, .page article p, .page details, .page table, .page aside p, .notice, .privacy, .actions p {
+  font-size: 13px;
+  line-height: 20px;
+}
+.page small { display: block; color: var(--text-3); }
+.page code { font-family: var(--font-mono); }
+.page strong { font-weight: 500; }
+.page article, .page aside details {
+  border-top: 1px solid var(--border);
+  padding-block: 16px;
+}
+.page article p, .page article small, .page details p { margin-top: 4px; }
+.page section > p + article, .page article details { margin-top: 12px; }
+.page summary { cursor: pointer; color: var(--text); }
+.page summary:hover { color: var(--accent); }
+.page aside summary small { margin-left: 16px; }
+.privacy {
+  border-left: 2px solid var(--border-strong);
+  padding-left: 12px;
+}
+.page button, .dialog button {
+  cursor: pointer;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  padding: 6px 12px;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--surface);
+}
+.page .primary, .dialog .primary {
+  background: var(--accent-solid);
+  border-color: transparent;
+  color: white;
+}
+.page button:disabled {
+  background: var(--hover);
+  color: var(--text-2);
+  cursor: not-allowed;
+}
+@media (hover:hover) and (pointer:fine) {
+  .page button:not(:disabled):hover, .dialog button:hover { background: var(--hover); }
+  .page .primary:not(:disabled):hover, .dialog .primary:hover { background: var(--accent-solid-hover); }
+}
+.page button[role="switch"] {
+  padding: 0 4px;
+  height: 44px;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.page button[role="switch"] span {
+  display: flex;
+  align-items: center;
+  background: var(--control);
+  border-radius: 20px;
+  width: 36px;
+  height: 20px;
+  padding: 3px;
+}
+.page button[role="switch"] span::before {
+  content: "";
+  border-radius: 50%;
+  width: 14px;
+  height: 14px;
+  background: white;
+}
+.page button[aria-checked="true"] span { background: var(--accent-solid); justify-content: flex-end; }
+.notice { min-height: 40px; padding-block: 8px; color: var(--success); }
+.page ol { padding-left: 5px; }
+.page li {
+  position: relative;
+  border-left: 1px solid var(--border-strong);
+  padding: 0 0 16px 16px;
+}
+.page li::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: -4px;
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  background: var(--control);
+}
+.page li:last-child { border-color: transparent; }
+.page table { width: 100%; margin-top: 16px; text-align: right; }
+.page caption { text-align: left; padding-bottom: 4px; }
+.page th { font-weight: 400; color: var(--text-2); }
+.page th, .page td { padding-block: 6px; border-bottom: 1px solid var(--border); }
+.page th:first-child, .page td:first-child { text-align: left; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.overlay { position: fixed; inset: 0; background: rgb(0 0 0 / 35%); z-index: 60; }
+.dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--surface);
+  width: min(420px, calc(100% - 32px));
+  border-radius: 12px;
+  padding: 24px;
+  z-index: 61;
+}
+.dialog .actions { justify-content: flex-end; margin-top: 24px; }
+@media (max-width: 1050px) {
+  .columns { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .page { max-width: 720px; }
+}
+@media (max-width: 640px) {
+  .page { padding: 24px 16px 48px; }
+  .page header { flex-direction: column; }
+  .page table { font-size: 12px; }
+}
+@media (pointer: coarse) {
+  .page button, .dialog button, .page summary { min-height: 44px; }
+}

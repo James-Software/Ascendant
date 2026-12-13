@@ -32,7 +32,10 @@ export async function createDreamSession(userId: string, raw: unknown, origin: S
   const durationMs = spec.durationMinutes * 60_000;
   try {
     return await asService(async (tx) => {
-      const deadline = origin.deadlineAt ?? null;
+      const [current] = await tx`select preferences->'paused' as paused from public.agents
+        where id = ${agent.id} and owner_id = ${userId} for share`;
+      if (current?.paused === true) return { error: "paused" };
+      const deadline = new Date(Math.min(Date.now() + durationMs, origin.deadlineAt?.getTime() ?? Infinity));
       const rows = await tx<{ id: string }[]>`
         insert into public.dream_sessions (owner_id, agent_id, template_id, schedule_id, name, spec, spend_cap_micros, deadline_at)
         values (${userId}, ${agent.id}, ${origin.templateId ?? null}, ${origin.scheduleId ?? null}, ${spec.name},
@@ -143,8 +146,8 @@ export function sharedToEpisode(s: SharedEpisode): EpisodeResult {
 /* ------------------------------------------------------------------ worker execution */
 
 export async function executeDreamSession(sessionId: string, deps: { proposer: CandidateProposer; worstCaseEpisodeMicros: number; heartbeat: () => Promise<void> }) {
-  const [s] = await asService((tx) => tx<{ id: string; owner_id: string; agent_id: string; status: string; spec: DreamSpecInput & { seed: number; durationMs: number }; deadline_at: Date | null; cancel_requested: boolean }[]>`
-    select id, owner_id, agent_id, status, spec, deadline_at, cancel_requested from public.dream_sessions where id = ${sessionId}`);
+  const [s] = await asService((tx) => tx<{ id: string; owner_id: string; agent_id: string; status: string; spec: DreamSpecInput & { seed: number; durationMs: number }; created_at: Date; deadline_at: Date | null; cancel_requested: boolean }[]>`
+    select id, owner_id, agent_id, status, spec, created_at, deadline_at, cancel_requested from public.dream_sessions where id = ${sessionId}`);
   if (!s) return;
   if (s.status === "running") {
     // A previous worker lost its lease mid-session. Never re-run (would double count/spend).
@@ -153,11 +156,16 @@ export async function executeDreamSession(sessionId: string, deps: { proposer: C
   }
   if (s.status !== "queued" || s.cancel_requested) return;
   const spec = s.spec;
-  const now = Date.now();
-  const deadline = s.deadline_at ? Math.min(s.deadline_at.getTime(), now + spec.durationMs) : now + spec.durationMs;
-  await asService(
-    (tx) => tx`update public.dream_sessions set status = 'running', started_at = now(), deadline_at = ${new Date(deadline)} where id = ${sessionId}`,
+  const deadline = s.deadline_at?.getTime() ?? s.created_at.getTime() + spec.durationMs;
+  const [started] = await asService(
+    (tx) => tx`update public.dream_sessions set status = 'running', started_at = now(), deadline_at = ${new Date(deadline)}
+      where id = ${sessionId} and status = 'queued' and not cancel_requested returning id`,
   );
+  if (!started) return;
+  if (Date.now() >= deadline) {
+    await finalize(sessionId, s.owner_id, "no_improvement", { stoppedBy: "time", reason: "Deadline expired in the queue" });
+    return;
+  }
 
   const { incumbent, replay } = await asService(async (tx) => {
     const incumbent = await loadIncumbent(tx, s.agent_id);
@@ -167,7 +175,6 @@ export async function executeDreamSession(sessionId: string, deps: { proposer: C
   });
   await asService((tx) => tx`update public.dream_sessions set incumbent_policy = ${incumbent.policyVersion}, incumbent_playbook = ${incumbent.playbookVersion} where id = ${sessionId}`);
 
-  let canceledCache = { at: 0, value: false };
   let lastBeat = Date.now();
   const engineSpec: DreamSpec = {
     name: spec.name,
@@ -176,7 +183,7 @@ export async function executeDreamSession(sessionId: string, deps: { proposer: C
     source: spec.source,
     families: familiesFor(spec) as TaskFamily[],
     maxEpisodes: spec.maxEpisodes,
-    durationMs: deadline - now,
+    durationMs: deadline - Date.now(),
     spendCapMicros: spec.spendCapCents * 10_000,
     concurrency: spec.concurrency,
     validationPairs: spec.validationPairs,
@@ -185,7 +192,13 @@ export async function executeDreamSession(sessionId: string, deps: { proposer: C
     seed: spec.seed,
   };
   let versionCounter = 0;
+  let decisionReason = "";
   const emit = async (e: DreamEvent) => {
+    if (e.type === "promotion") {
+      decisionReason = e.reason;
+      return;
+    }
+    if (e.type === "phase" && e.phase === "completed") return;
     if (Date.now() - lastBeat > 10_000) {
       lastBeat = Date.now();
       await deps.heartbeat();
@@ -199,10 +212,8 @@ export async function executeDreamSession(sessionId: string, deps: { proposer: C
       replay,
       emit,
       isCanceled: async () => {
-        if (Date.now() - canceledCache.at < 1000) return canceledCache.value;
         const [r] = await asService((tx) => tx<{ cancel_requested: boolean }[]>`select cancel_requested from public.dream_sessions where id = ${sessionId}`);
-        canceledCache = { at: Date.now(), value: !!r?.cancel_requested };
-        return canceledCache.value;
+        return !!r?.cancel_requested;
       },
       reserveSpend: async (amount) => {
         if (amount === 0) return true;
@@ -217,20 +228,21 @@ export async function executeDreamSession(sessionId: string, deps: { proposer: C
     await asService(async (tx) => {
       if (outcome.artifact) {
         const a = outcome.artifact;
-        const promotedNeural = outcome.promoted && outcome.promoted.policyVersion === a.versionId;
+        const validated = outcome.comparisons.policy_only?.verdict.promote || outcome.comparisons.combined?.verdict.promote;
         await tx`insert into public.policy_versions (id, owner_id, scope, kind, parent_id, feature_schema, sha256, metrics, summary, status, session_id)
                  values (${a.versionId}, ${s.owner_id}, 'personal', 'neural', ${a.parentVersionId}, ${a.featureSchema}, ${a.sha256},
                          ${tx.json(a.metrics as never)}, ${tx.json({ dataset: a.dataset, architecture: a.architecture, optimizer: a.optimizer } as never)},
-                         ${promotedNeural ? "promoted" : outcome.comparisons["policy_only"]?.verdict.promote ? "validated" : "rejected"}, ${sessionId})`;
+                         ${validated ? "validated" : "rejected"}, ${sessionId})`;
         await tx`insert into public.policy_artifacts (version_id, artifact) values (${a.versionId}, ${tx.json(a as never)})`;
       }
       if (outcome.candidatePlaybook) {
         const pb = outcome.candidatePlaybook;
         const id = `${pb.version}-${sessionId.slice(0, 8)}`;
         pb.version = id;
+        const validated = outcome.comparisons.prompt_only?.verdict.promote || outcome.comparisons.combined?.verdict.promote;
         await tx`insert into public.policy_versions (id, owner_id, scope, kind, parent_id, summary, status, session_id)
                  values (${id}, ${s.owner_id}, 'personal', 'playbook', ${incumbent.playbookVersion}, ${tx.json({ lessons: pb.lessons } as never)},
-                         ${outcome.promoted && outcome.promoted.arm !== "policy_only" ? "promoted" : "rejected"}, ${sessionId})
+                         ${validated ? "validated" : "rejected"}, ${sessionId})
                  on conflict (id) do nothing`;
         if (outcome.promoted && outcome.promoted.arm !== "policy_only") outcome.promoted.playbookVersion = id;
       }
@@ -238,9 +250,24 @@ export async function executeDreamSession(sessionId: string, deps: { proposer: C
 
     let promoted = false;
     if (outcome.promoted) {
-      promoted = await promote(s.owner_id, s.agent_id, incumbent.revision, outcome.promoted.policyVersion, outcome.promoted.playbookVersion, `Dream session ${sessionId.slice(0, 8)}: ${outcome.promoted.arm}`);
-      if (!promoted) await persistEvent(sessionId, s.owner_id, { type: "phase", phase: "no_improvement", message: "Another version was promoted meanwhile; this candidate was not applied (stale)" });
+      promoted = await promote(s.owner_id, s.agent_id, incumbent.revision, outcome.promoted.policyVersion, outcome.promoted.playbookVersion, `Dream session ${sessionId.slice(0, 8)}: ${outcome.promoted.arm}`, sessionId);
+      if (!promoted) {
+        const [final] = await asService((tx) => tx`select cancel_requested, deadline_at <= clock_timestamp() as late
+          from public.dream_sessions where id = ${sessionId}`);
+        if (final.cancel_requested) {
+          outcome.status = "canceled";
+          outcome.stoppedBy = "canceled";
+        } else if (final.late) outcome.stoppedBy = "time";
+        decisionReason = final.cancel_requested ? "Canceled before assignment" : final.late ? "Deadline passed before assignment" : "Assignment changed; candidate not applied";
+      }
     }
+    const applied = promoted ? outcome.promoted : null;
+    await persistEvent(sessionId, s.owner_id, {
+      type: "promotion", promoted, arm: applied?.arm ?? null,
+      policyVersion: applied?.policyVersion ?? incumbent.policyVersion,
+      playbookVersion: applied?.playbookVersion ?? incumbent.playbookVersion,
+      reason: decisionReason || "Session canceled before evaluation",
+    });
     await finalize(sessionId, s.owner_id, outcome.status === "completed" && !promoted ? "no_improvement" : outcome.status, {
       launched: outcome.launched,
       completed: outcome.completedEpisodes,
@@ -276,7 +303,9 @@ async function persistEvent(sessionId: string, ownerId: string, e: DreamEvent) {
       return;
     }
     if (e.type === "phase") {
-      await tx`update public.dream_sessions set phase = ${e.phase} where id = ${sessionId}`;
+      const failure = e.failedIndex === undefined ? 0 : 1;
+      await tx`update public.dream_sessions set phase = ${e.phase}, launched = launched + ${failure},
+               failed_episodes = failed_episodes + ${failure} where id = ${sessionId}`;
     }
     const payload = e.type === "checkpoint" ? { versionId: e.artifact.versionId, sha256: e.artifact.sha256, metrics: e.artifact.metrics, dataset: e.artifact.dataset } : e;
     await tx`insert into public.dream_events (session_id, owner_id, kind, payload) values (${sessionId}, ${ownerId}, ${e.type}, ${tx.json(payload as never)})`;
@@ -296,14 +325,23 @@ async function finalize(sessionId: string, ownerId: string, status: string, outc
 }
 
 /** Atomic compare-and-swap promotion. Returns false when the incumbent changed underneath us. */
-export async function promote(ownerId: string, agentId: string, expectedRevision: number, policyVersion: string, playbookVersion: string, reason: string): Promise<boolean> {
+export async function promote(ownerId: string, agentId: string, expectedRevision: number, policyVersion: string, playbookVersion: string, reason: string, sessionId?: string): Promise<boolean> {
   return asService(async (tx) => {
     const [prev] = await tx<{ policy_version: string; playbook_version: string }[]>`
       select policy_version, playbook_version from public.policy_assignments where agent_id = ${agentId} for update`;
+    if (sessionId) {
+      const [active] = await tx`select id from public.dream_sessions where id = ${sessionId} and owner_id = ${ownerId}
+        and agent_id = ${agentId} and status = 'running' and not cancel_requested and deadline_at > clock_timestamp() for update`;
+      if (!active) return false;
+    }
     const rows = await tx`update public.policy_assignments set policy_version = ${policyVersion}, playbook_version = ${playbookVersion},
                             revision = revision + 1, updated_at = now()
                           where agent_id = ${agentId} and owner_id = ${ownerId} and revision = ${expectedRevision} returning agent_id`;
     if (!rows.length) return false;
+    if (sessionId) {
+      await tx`update public.policy_versions set status = 'promoted' where owner_id = ${ownerId}
+        and session_id = ${sessionId} and id in (${policyVersion}, ${playbookVersion}) and status = 'validated'`;
+    }
     await tx`insert into public.policy_assignment_log (agent_id, owner_id, from_policy, to_policy, from_playbook, to_playbook, reason)
              values (${agentId}, ${ownerId}, ${prev?.policy_version ?? null}, ${policyVersion}, ${prev?.playbook_version ?? null}, ${playbookVersion}, ${reason})`;
     return true;
