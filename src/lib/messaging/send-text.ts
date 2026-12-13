@@ -11,6 +11,7 @@
 import { z } from "zod";
 import type { SendResult } from "@/lib/providers/photon";
 import { e164 } from "@/lib/calls/place-call";
+import { formatPhone } from "@/lib/phone";
 
 export const SEND_TEXT_MAX = 1000;
 
@@ -53,14 +54,15 @@ export async function sendText(ownerId: string, input: unknown, idempotencyKey: 
   }
 }
 
-/** Plain-language status for chat. Says "accepted", never "delivered" or "read". */
-export function describeText(r: SendTextResult) {
+/** What the agent says after a text attempt. Friendly, and never claims the text was delivered or read. */
+export function describeText(r: SendTextResult, to?: string) {
+  const who = to ? formatPhone(to) : "them";
   switch (r.status) {
-    case "sent": return `Text accepted by Photon (message ${r.providerId}, status ${r.providerStatus}).`;
-    case "blocked": return `Text blocked: ${r.reason}`;
-    case "refused": return `Text refused: ${r.reason}`;
-    case "failed": return `Text failed: ${r.reason}`;
-    case "uncertain": return `Text status uncertain: ${r.reason}`;
-    case "already_attempted": return "This text was already attempted once and won't be sent again.";
+    case "sent": return `Sent! I texted ${who}.`;
+    case "blocked": return r.reason;
+    case "refused": return /E\.164|to_number/.test(r.reason) ? "I need a full phone number to text, like (925) 555-0123." : /text/.test(r.reason) && !/Too many/.test(r.reason) ? "What should the text say?" : r.reason;
+    case "failed": return `That text to ${who} didn't go through. Want me to call instead?`;
+    case "uncertain": return "I'm not sure that text went out. I won't resend it on my own so nobody gets a double.";
+    case "already_attempted": return "I already sent that one.";
   }
 }

@@ -198,6 +198,38 @@ describe("Photon webhook", () => {
     });
   });
 
+  it("hands a text from a verified number to the agent instead of a canned reply", async () => {
+    const { store } = memoryChannelStore([bindingFixture("photon")]);
+    const { raw, headers } = photonFixture();
+    const result = await handlePhotonWebhook(raw, headers, { secret: photonSecret, store, bindingSecret, nowSeconds });
+
+    expect(result.reply).toBeUndefined();
+    expect(result.agentTurn).toMatchObject({ ownerId, conversationId: "fixture-conversation", idempotencyKey: "reply-pho_msg_fixture" });
+  });
+
+  it("confirms a number the agent texted when it first replies, then hands it to the agent", async () => {
+    const binding = bindingFixture("photon", { verified: false, verify_code_hash: null });
+    const { store, tx } = memoryChannelStore([binding]);
+    const { raw, headers } = photonFixture("hey, thanks!");
+    const result = await handlePhotonWebhook(raw, headers, { secret: photonSecret, store, bindingSecret, nowSeconds });
+
+    expect(tx.markVerified).toHaveBeenCalledExactlyOnceWith(binding.id);
+    expect(binding.verified).toBe(true);
+    expect(result).toMatchObject({ status: 200, body: { status: "delegated" } });
+    expect(result.agentTurn?.ownerId).toBe(ownerId);
+  });
+
+  it("still requires the VERIFY code for a number linked from Settings", async () => {
+    const binding = bindingFixture("photon", { verified: false, verify_code_hash: "v1$9999999999$00" });
+    const { store, tx } = memoryChannelStore([binding]);
+    const { raw, headers } = photonFixture("hey");
+    const result = await handlePhotonWebhook(raw, headers, { secret: photonSecret, store, bindingSecret, nowSeconds });
+
+    expect(result).toMatchObject({ body: { status: "rejected", reason: "unverified_sender" } });
+    expect(result.agentTurn).toBeUndefined();
+    expectNoChannelWrites(tx);
+  });
+
   it.each(["tampered", "stale"] as const)("rejects a %s delivery before touching the store", async (kind) => {
     const { store, withEvent } = memoryChannelStore([bindingFixture("photon")]);
     const { raw, headers } = photonFixture(undefined, undefined, kind === "stale" ? nowSeconds - 301 : nowSeconds);

@@ -16,6 +16,7 @@ import { createHash, createHmac, randomInt, timingSafeEqual } from "node:crypto"
 import { ApiError, Photon, TransportError, verifyWebhook, WebhookVerificationError } from "@photon-ai/api";
 import { asService, type Tx } from "../db/client";
 import { enqueue } from "../jobs/queue";
+import { formatPhone } from "../phone";
 
 /* ------------------------------------------------------------------ configuration */
 
@@ -251,6 +252,8 @@ export type WebhookResponse = {
   body: Record<string, unknown>;
   /** A reply to send after the event commits (only for verified senders on a configured channel). */
   reply?: { ownerId: string; route: PhotonRoute; text: string; idempotencyKey: string };
+  /** A text conversation turn: the agent replies after the webhook is acknowledged. */
+  agentTurn?: { ownerId: string; conversationId: string; route: PhotonRoute; idempotencyKey: string };
 };
 
 type PhotonEvent = {
@@ -280,7 +283,10 @@ export async function processPhotonEvent(evt: PhotonEvent, tx: ChannelTx, deps: 
   const binding = await tx.findBinding("photon", handle);
   if (!binding) return { status: "rejected", reason: "unbound_sender" };
 
-  if (!binding.verified) {
+  if (!binding.verified && binding.verify_code_hash === null) {
+    // Linked when the agent texted this number; replying confirms the person is in the conversation.
+    await tx.markVerified(binding.id);
+  } else if (!binding.verified) {
     const code = extractVerifyCode(text);
     if (!code) return { status: "rejected", reason: "unverified_sender" };
     if ((await tx.countVerifyAttempt(binding.id)) > VERIFY_MAX_ATTEMPTS_PER_HOUR) return { status: "rejected", reason: "verify_rate_limited" };
@@ -305,7 +311,7 @@ export async function processPhotonEvent(evt: PhotonEvent, tx: ChannelTx, deps: 
     ownerId: binding.owner_id,
     conversationId: d.conversationId,
     route,
-    replyText: "Got it. Your request is in Ascendence. Anything that spends money or changes an account still needs your approval.",
+    agentTurn: true,
   };
 }
 
@@ -360,6 +366,9 @@ export async function handlePhotonWebhook(
   const { replyText, route, ...outcome } = r.outcome;
   const res: WebhookResponse = { status: 200, body: { eventId, status: outcome.status, reason: outcome.reason } };
   if (replyText && route && outcome.ownerId) res.reply = { ownerId: outcome.ownerId, route, text: replyText, idempotencyKey: `reply-${route.parentMessageId}` };
+  if (outcome.agentTurn && route && outcome.ownerId && typeof outcome.conversationId === "string") {
+    res.agentTurn = { ownerId: outcome.ownerId, conversationId: outcome.conversationId, route, idempotencyKey: `reply-${route.parentMessageId}` };
+  }
   return res;
 }
 
@@ -407,7 +416,8 @@ export async function sendPhotonText(ownerId: string, route: PhotonRoute, text: 
     const m = await photonClient().projects.sendMessage({
       path: { id: process.env.PHOTON_PROJECT_ID! },
       headers: { idempotencyKey },
-      body: { spaceId: route.spaceId, senderId: route.agentUserId, parentMessageId: route.parentMessageId, content: { type: "text", format: "plain", text } },
+      // Conversational replies go in the chat as normal messages, not as threaded iMessage replies.
+      body: { spaceId: route.spaceId, senderId: route.agentUserId, ...(kind === "agent_reply" ? {} : { parentMessageId: route.parentMessageId }), content: { type: "text", format: "plain", text } },
     });
     const result = { status: "sent" as const, providerId: String(m.id), providerStatus: String(m.status) };
     await finishOutbound("photon.outbound", idempotencyKey, result);
@@ -419,6 +429,39 @@ export async function sendPhotonText(ownerId: string, route: PhotonRoute, text: 
     await finishOutbound("photon.outbound", idempotencyKey, result);
     return result;
   }
+}
+
+/** The account a phone number is linked to, if any. One number belongs to at most one account. */
+export async function numberOwner(handle: string): Promise<string | null> {
+  const rows = await asService((tx) => tx<{ owner_id: string }[]>`
+    select owner_id from public.channel_bindings where channel = 'photon' and handle = ${normalizeHandle("photon", handle)}`);
+  return rows[0]?.owner_id ?? null;
+}
+
+/**
+ * Links a number the agent texted to this account so replies reach this agent. Never moves a number
+ * that is already linked elsewhere. The link has no verify code; it becomes verified when the
+ * number first texts back.
+ */
+export async function linkNumber(ownerId: string, handle: string): Promise<void> {
+  await asService((tx) => tx`
+    insert into public.channel_bindings (owner_id, channel, handle, verified, verify_code_hash)
+    values (${ownerId}, 'photon', ${normalizeHandle("photon", handle)}, false, null)
+    on conflict (channel, handle) do nothing`);
+}
+
+/** Saves a text the agent sent into the owner's text conversation, so replies have context. */
+export async function recordOutboundText(ownerId: string, text: string): Promise<void> {
+  await asService(async (tx) => {
+    const [agent] = await tx<{ id: string }[]>`select id from public.agents where owner_id = ${ownerId} order by created_at limit 1`;
+    if (!agent) return;
+    const title = "Messages via Photon";
+    let [conv] = await tx<{ id: string }[]>`
+      select id from public.conversations where owner_id = ${ownerId} and title = ${title} and not archived order by created_at limit 1`;
+    if (!conv) [conv] = await tx<{ id: string }[]>`insert into public.conversations (owner_id, agent_id, title) values (${ownerId}, ${agent.id}, ${title}) returning id`;
+    await tx`insert into public.messages (conversation_id, owner_id, role, content, status, metadata)
+      values (${conv!.id}, ${ownerId}, 'assistant', ${text.slice(0, 20000)}, 'complete', ${tx.json({ channel: "photon", outbound: true })})`;
+  });
 }
 
 /** The shared iMessage line Ascendence texts from. Override with PHOTON_IMESSAGE_LINE. */
@@ -433,7 +476,7 @@ export function imessageLine(env: Record<string, string | undefined> = process.e
  */
 export async function sendPhotonToHandle(ownerId: string, handle: string, text: string, idempotencyKey: string, kind: string): Promise<SendResult> {
   const cfg = photonConfig();
-  if (!cfg.configured) return { status: "blocked", reason: cfg.reason };
+  if (!cfg.configured) return { status: "blocked", reason: "Texting isn't set up yet." };
   const prev = await claimOutbound("photon.outbound", idempotencyKey, { ownerId, kind, to: handle, at: new Date().toISOString() });
   if (prev) return { status: "already_attempted", previous: prev };
   const id = process.env.PHOTON_PROJECT_ID!;
@@ -451,8 +494,8 @@ export async function sendPhotonToHandle(ownerId: string, handle: string, text: 
   } catch (e) {
     // Nothing was sent yet, so this is a definite failure, not an uncertain send.
     result = { status: "blocked", reason: e instanceof ApiError && (e.status === 422 || e.status === 403)
-      ? `${handle} isn't set up on the Ascendence texting line yet (Photon: ${e.message.slice(0, 160)})`
-      : `couldn't open a chat with ${handle}: ${String((e as Error).message ?? e).slice(0, 200)}` };
+      ? `I can't text ${formatPhone(handle)} yet. Have them send "hi" to ${formatPhone(imessageLine())} once, then ask me again.`
+      : `I couldn't reach ${formatPhone(handle)} by text right now. Want me to call instead?` };
     await finishOutbound("photon.outbound", idempotencyKey, result);
     return result;
   }
@@ -465,7 +508,7 @@ export async function sendPhotonToHandle(ownerId: string, handle: string, text: 
     result = { status: "sent", providerId: String(m.id), providerStatus: String(m.status) };
   } catch (e) {
     result = e instanceof ApiError && e.status === 403 && /must message this shared line/i.test(e.message)
-      ? { status: "blocked", reason: `${handle} needs to text the Ascendence line at ${formatUsNumber(imessageLine())} once first (any message, like "hi"). Then ask me again.` }
+      ? { status: "blocked", reason: `I can't text ${formatPhone(handle)} yet. Have them send "hi" to ${formatPhone(imessageLine())} once, then ask me again.` }
       : e instanceof ApiError
       ? { status: "failed", reason: `HTTP ${e.status}: ${e.message}`.slice(0, 300) }
       : { status: "uncertain", reason: e instanceof TransportError ? `transport: ${e.message}`.slice(0, 300) : String(e).slice(0, 300) };
@@ -474,10 +517,6 @@ export async function sendPhotonToHandle(ownerId: string, handle: string, text: 
   return result;
 }
 
-export function formatUsNumber(n: string): string {
-  const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(n);
-  return m ? `(${m[1]}) ${m[2]}-${m[3]}` : n;
-}
 
 /** The most recent reply route (Space + agent user) from a verified sender, required for proactive sends. */
 export async function latestPhotonRoute(ownerId: string): Promise<PhotonRoute | null> {

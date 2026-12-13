@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { handlePhotonWebhook, pgChannelStore, sendPhotonText } from "@/lib/providers/photon";
+import { replyToText } from "@/lib/server/chat";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,6 +16,18 @@ export async function POST(req: Request) {
   if (res.reply) {
     const sent = await sendPhotonText(res.reply.ownerId, res.reply.route, res.reply.text, res.reply.idempotencyKey, "webhook_reply");
     res.body.reply = sent.status;
+  }
+  if (res.agentTurn) {
+    const t = res.agentTurn;
+    // Acknowledge Photon right away; the agent thinks and texts back after the response.
+    after(async () => {
+      try {
+        const text = await replyToText(t.ownerId, t.conversationId, t.route.parentMessageId);
+        if (text) await sendPhotonText(t.ownerId, t.route, text, t.idempotencyKey, "agent_reply");
+      } catch (e) {
+        console.error("[photon] agent reply failed:", (e as Error).name);
+      }
+    });
   }
   return Response.json(res.body, { status: res.status });
 }

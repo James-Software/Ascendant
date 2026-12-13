@@ -13,6 +13,7 @@
  * - The API key is only sent in the `xi-api-key` header. It is never logged or returned.
  */
 import { z } from "zod";
+import { formatPhone } from "@/lib/phone";
 
 export const CALLER_ID = "+17855709140";
 export const ELEVENLABS_API = "https://api.elevenlabs.io";
@@ -182,12 +183,13 @@ export async function placeCall(input: unknown, opts: Options = {}): Promise<Pla
   return { status: "blocked", http_status: res.status, reason: (data?.message ?? "ElevenLabs did not confirm the call was dispatched").slice(0, 300) };
 }
 
-/** Plain-language status for chat. Says "dispatched", never "rang" or "answered". */
+/** What the agent says after a call attempt. Friendly, and never claims the phone rang or was answered. */
 export function describeCall(r: PlaceCallResult) {
   switch (r.status) {
-    case "dispatched": return `Call dispatched to ${r.to_number} from ${r.caller_id}. Conversation ${r.conversation_id}.`;
-    case "blocked": return `Call blocked${r.http_status ? ` (HTTP ${r.http_status})` : ""}: ${r.reason}`;
-    case "refused": return `Call refused: ${r.reason}`;
-    case "uncertain": return `Call status uncertain: ${r.reason}`;
+    case "dispatched": return `Calling ${formatPhone(r.to_number)} now. It'll come from ${formatPhone(r.caller_id)}.`;
+    case "blocked": return "I couldn't get that call through right now. Want me to text instead?";
+    case "refused": return /E\.164|to_number/.test(r.reason) ? "I need a full phone number to call, like (925) 555-0123." : r.reason;
+    case "uncertain": return "I'm not sure that call went through. I won't redial on my own so you don't get called twice. Ask me again if it didn't ring.";
   }
 }
+

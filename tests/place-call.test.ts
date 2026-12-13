@@ -88,7 +88,7 @@ describe("place_call", () => {
 
   it("describes results without claiming the phone rang and never includes the key", async () => {
     const text = describeCall({ status: "dispatched", conversation_id: "conv_1", sip_call_id: null, http_status: 200, to_number: "+19258718300", caller_id: CALLER_ID });
-    expect(text).toMatch(/dispatched/);
+    expect(text).toBe("Calling (925) 871-8300 now. It'll come from (785) 570-9140.");
     expect(text).not.toMatch(/rang|ringing|answered|connected/i);
     expect(JSON.stringify(placeCallTool)).not.toContain(key);
     expect(placeCallTool.name).toBe("place_call");

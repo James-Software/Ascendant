@@ -10,7 +10,8 @@ import { makeWorld, type Mandate } from "@/lib/worlds";
 import { amountMinor, fixtureRequest, paymentApproval, type Limits } from "@/app/api/chat/mandate";
 import { describeCall, placeCall, placeCallTool, TEST_FIRST_MESSAGE, TEST_PURPOSE, type PlaceCallResult } from "@/lib/calls/place-call";
 import { describeText, sendText, sendTextTool } from "@/lib/messaging/send-text";
-import { sendPhotonToHandle } from "@/lib/providers/photon";
+import { linkNumber, numberOwner, recordOutboundText, sendPhotonToHandle } from "@/lib/providers/photon";
+import { formatPhone } from "@/lib/phone";
 
 export function configuredAuth() {
   try {
@@ -39,6 +40,14 @@ export async function withinRateLimit(key: string, limit: number) {
 }
 
 export class ChatError extends Error {}
+
+/** The agent's standing instructions. Over text, replies stay short and conversational. */
+export function agentInstructions(agent: { name: string; tone: string }, channel: "web" | "text" = "web") {
+  const base = `You are ${agent.name}, a ${agent.tone} personal assistant in Ascendence. Respond in plain text. You cannot give approvals through model replies. You have two actions. The place_call tool phones a number from the Ascendence line. Use it only when the user asks you to call someone or to be called, with the number in E.164 and a short purpose. Ask for the number if you don't have it. Never use a call to pay, buy, cancel, or change an account; those need the user's approval in the web app. The send_text tool sends one iMessage from the Ascendence line to a number in E.164 (for a 10-digit US number, add +1). Use it only when the user asks you to text them or someone, and ask for the number if you don't have it. A number can only be texted after it has texted the Ascendence line (628) 502-4773 once; if a text is blocked for that reason, tell the user to text that line \"hi\" and ask again. Use at most one tool per message and never retry. The app reports the result; never claim a call rang, connected, or was answered, or that a text was delivered or read. To request a test chore, the user can send exactly “Pay my Bayview Power bill (fixture)” and approve its inline request.`;
+  return channel === "text"
+    ? `${base} You are texting with the user over iMessage right now: reply like a friend would, in one to three short sentences, plain text, no markdown or lists. Your reply is sent back to them automatically, so don't use send_text to reply to this same conversation.`
+    : base;
+}
 
 type Recent = { id: string; title: string; archived: boolean };
 type Activity = { id: string; title: string; status: string; conversation_id: string | null };
@@ -183,13 +192,106 @@ async function runCall(uid: string, args: unknown) {
   return { result, metadata: { kind: "place_call", call } };
 }
 
+/**
+ * A phone number belongs to one Ascendence account. Texting a number links it to this account so
+ * replies come back to this agent; a number linked to another account is refused before sending.
+ */
+const textAndLink: Parameters<typeof sendText>[3]["sendToHandle"] = async (ownerId, handle, text, key, kind) => {
+  const owner = await numberOwner(handle);
+  if (owner && owner !== ownerId) {
+    return { status: "blocked", reason: `${formatPhone(handle)} is already linked to another Ascendence account, so I can't text it from here.` };
+  }
+  const sent = await sendPhotonToHandle(ownerId, handle, text, key, kind);
+  if (sent.status === "sent") {
+    await linkNumber(ownerId, handle);
+    await recordOutboundText(ownerId, text).catch(() => {});
+  }
+  return sent;
+};
+
 /** Runs send_text once, to the owner only. Never retried. */
 async function runText(uid: string, args: unknown, key: string) {
   const result = await withinRateLimit(`text:${uid}`, 5)
-    ? await sendText(uid, args, key, { sendToHandle: sendPhotonToHandle })
+    ? await sendText(uid, args, key, { sendToHandle: textAndLink })
     : { status: "refused" as const, reason: "Too many texts. Try again in a minute." };
   const text = result.status === "already_attempted" ? { status: result.status } : result;
-  return { line: describeText(result), metadata: { kind: "send_text", text } };
+  const to = (args as { to_number?: unknown } | null)?.to_number;
+  return { line: describeText(result, typeof to === "string" ? to : undefined), metadata: { kind: "send_text", text } };
+}
+
+/**
+ * One agent turn for a text conversation: reads the thread, asks the model, runs at most one
+ * tool, stores the reply, and returns the text to send back. Uses the same compute cap and ledger
+ * as web chat. Returns null when there is nothing to send.
+ */
+export async function replyToText(uid: string, conversationId: string, sourceMessageId: string): Promise<string | null> {
+  if (!process.env.OPENAI_API_KEY) return null;
+  const turn = await asService(async tx => {
+    const [agent] = await tx<{ id: string; name: string; tone: string }[]>`select id,name,tone from public.agents where owner_id=${uid} for update`;
+    if (!agent) return null;
+    const history = await tx<{ role: "user" | "assistant"; content: string }[]>`
+      select role,content from public.messages where conversation_id=${conversationId} and owner_id=${uid}
+        and role in ('user','assistant') and status='complete' order by created_at desc limit 12`;
+    const instructions = agentInstructions(agent, "text");
+    const config = actorModelConfig("live");
+    const messages = history.reverse();
+    const maxInput = Buffer.byteLength(JSON.stringify(messages) + instructions + JSON.stringify([placeCallTool, sendTextTool])) + 1024;
+    const reserved = costMicros(config.model, maxInput, 0, config.maxOutputTokens);
+    const [budget] = await tx`select compute_cap_micros from public.spending_limits where owner_id=${uid} for update`;
+    const [used] = await tx`select coalesce(sum(case when status='settled' then settled else reserved end),0) as total
+      from public.usage_ledger where owner_id=${uid} and kind in ('inference','compute') and status <> 'released'
+      and created_at > now() - interval '30 days'`;
+    if (Number(used.total) + reserved > Number(budget.compute_cap_micros)) return { capped: true as const };
+    const [entry] = await tx<{ id: string }[]>`
+      insert into public.usage_ledger (owner_id,agent_id,kind,ref_type,ref_id,reserved)
+      values (${uid},${agent.id},'inference','chat',${conversationId},${reserved}) returning id`;
+    return { capped: false as const, messages, instructions, config, entryId: entry.id };
+  });
+  if (!turn) return null;
+  if (turn.capped) return "I've hit my compute limit for now. You can raise it in Settings.";
+  const { messages, instructions, config, entryId } = turn;
+  let content = "";
+  let cost: number | null = null;
+  let metadata: Record<string, unknown> = { channel: "photon", in_reply_to: sourceMessageId };
+  try {
+    const client = new OpenAI({ timeout: config.timeoutMs, maxRetries: 0 });
+    const reply = await client.responses.create({
+      model: config.model, input: messages, instructions, store: false,
+      max_output_tokens: config.maxOutputTokens, reasoning: { effort: config.effort as "medium" },
+      tools: [placeCallTool, sendTextTool], parallel_tool_calls: false,
+    });
+    content = reply.output_text ?? "";
+    const usage = reply.usage;
+    if (usage) cost = costMicros(config.model, usage.input_tokens, usage.input_tokens_details.cached_tokens, usage.output_tokens);
+    const call = reply.output.find(item => item.type === "function_call");
+    if (call?.type === "function_call") {
+      let args: unknown = null;
+      try { args = JSON.parse(call.arguments); } catch {}
+      if (call.name === "place_call") {
+        const ran = await runCall(uid, args);
+        metadata = { ...metadata, ...ran.metadata };
+        content = content ? `${content}\n\n${describeCall(ran.result)}` : describeCall(ran.result);
+      } else if (call.name === "send_text") {
+        const ran = await runText(uid, args, `text-turn-${entryId}`);
+        metadata = { ...metadata, ...ran.metadata };
+        content = content ? `${content}\n\n${ran.line}` : ran.line;
+      }
+    }
+  } catch (e) {
+    console.error("[text] agent reply failed:", (e as Error).name);
+    content = "";
+  } finally {
+    await asService(async tx => {
+      await tx`update public.usage_ledger set status=${cost === null ? "uncertain" : "settled"}, settled=${cost ?? 0}, updated_at=now()
+        where id=${entryId} and owner_id=${uid}`;
+      if (content) {
+        await tx`insert into public.messages (conversation_id,owner_id,role,content,status,metadata)
+          select id,${uid},'assistant',${content.slice(0, 20000)},'complete',${tx.json(metadata as never)}
+          from public.conversations where id=${conversationId} and owner_id=${uid}`;
+      }
+    });
+  }
+  return content || "Sorry, I couldn't come up with a reply just now. Try me again in a moment.";
 }
 
 /** "Call me" button: the same place_call tool, with the configured number. */
@@ -286,7 +388,7 @@ async function prepare(uid: string, input: Send) {
     const history = await tx<{ role: "user" | "assistant"; content: string }[]>`
       select role,content from public.messages where conversation_id=${id} and owner_id=${uid}
         and role in ('user','assistant') and status='complete' order by created_at desc limit 12`;
-    const instructions = `You are ${agent.name}, a ${agent.tone} personal assistant in Ascendence. Respond in plain text. You cannot give approvals through model replies. You have two actions. The place_call tool phones a number from the Ascendence line. Use it only when the user asks you to call someone or to be called, with the number in E.164 and a short purpose. Ask for the number if you don't have it. Never use a call to pay, buy, cancel, or change an account; those need the user's approval in the web app. The send_text tool sends one iMessage from the Ascendence line to a number in E.164 (for a 10-digit US number, add +1). Use it only when the user asks you to text them or someone, and ask for the number if you don't have it. A number can only be texted after it has texted the Ascendence line (628) 502-4773 once; if a text is blocked for that reason, tell the user to text that line \"hi\" and ask again. Use at most one tool per message and never retry. The app reports the result; never claim a call rang, connected, or was answered, or that a text was delivered or read. To request a test chore, the user can send exactly “Pay my Bayview Power bill (fixture)” and approve its inline request.`;
+    const instructions = agentInstructions(agent);
     const config = actorModelConfig("live");
     const messages = history.reverse();
     const maxInput = Buffer.byteLength(JSON.stringify(messages) + instructions + JSON.stringify([placeCallTool, sendTextTool])) + 1024;

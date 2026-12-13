@@ -43,7 +43,7 @@ export async function startBinding(_prev: BindingState, form: FormData): Promise
     values (${user.id}, ${channel}, ${handle}, false, ${hash})
     on conflict (channel, handle) do update
       set owner_id = excluded.owner_id, verified = false, verify_code_hash = excluded.verify_code_hash
-      where public.channel_bindings.verified = false or public.channel_bindings.owner_id = excluded.owner_id
+      where public.channel_bindings.owner_id = excluded.owner_id
     returning id`);
   if (!rows.length) return { kind: "error", message: "That handle is already linked to another account." };
   revalidatePath(PATH);
