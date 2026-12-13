@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, ArrowUpRight, ListChecks, Moon, ReceiptText, Square } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpRight, ListChecks, Moon, Phone, ReceiptText, Square } from "lucide-react";
 import type { Thread } from "@/lib/server/chat";
 import { active, command, request, time, useShell, useUpdates } from "@/components/shell/client";
 import { Approval } from "./approval";
@@ -105,6 +105,34 @@ export function Chat({ initial, realtime }: { initial: Thread | null; realtime: 
     input.current?.focus();
   }
 
+  async function callMe() {
+    if (controller.current) return;
+    const conversation = id ?? crypto.randomUUID();
+    const abort = new AbortController();
+    controller.current = abort;
+    setError("");
+    setPinned(true);
+    setSending("Call me");
+    let accepted = false;
+    try {
+      await command({ action: "call_me", id: conversation, fresh: !id, clientId: crypto.randomUUID() }, abort.signal);
+      accepted = true;
+    } catch (err) {
+      if (!abort.signal.aborted) setError((err as Error).message);
+    } finally {
+      controller.current = null;
+      if (mounted.current && accepted) {
+        updateShell();
+        if (!id) {
+          router.push(`/c/${conversation}`);
+          return;
+        }
+        await refresh();
+      }
+      if (mounted.current) setSending("");
+    }
+  }
+
   async function submit(value: string) {
     const message = value.trim();
     if (!message || controller.current) return;
@@ -187,6 +215,9 @@ export function Chat({ initial, realtime }: { initial: Thread | null; realtime: 
         {!pinned && <button className="chat-jump shell-button" onClick={() => setPinned(true)}><ArrowDown size={16} />Jump to latest</button>}
         {error && <p role="alert" className="mb-2 text-danger">{error}</p>}
         {!data.configured && <p className="mb-2 text-center text-[13px] leading-5 text-fg-2">Model unconfigured · Fixture tasks still work</p>}
+        {data.callMe && <div className="mb-2 flex justify-end">
+          <button type="button" className="shell-button text-[13px] text-fg-2" disabled={!!sending} onClick={callMe}><Phone size={14} />Call me</button>
+        </div>}
         <form className="chat-composer" onSubmit={e => { e.preventDefault(); submit(text); }}>
           <textarea ref={input} id="composer" rows={1} aria-label={`Message ${data.name}`} placeholder={`Message ${data.name}`}
             value={text} maxLength={4000} onChange={e => setText(e.target.value)}
