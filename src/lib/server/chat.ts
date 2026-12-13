@@ -9,6 +9,8 @@ import { enqueue } from "@/lib/jobs/queue";
 import { makeWorld, type Mandate } from "@/lib/worlds";
 import { amountMinor, fixtureRequest, paymentApproval, type Limits } from "@/app/api/chat/mandate";
 import { describeCall, placeCall, placeCallTool, TEST_FIRST_MESSAGE, TEST_PURPOSE, type PlaceCallResult } from "@/lib/calls/place-call";
+import { describeText, sendText, sendTextTool } from "@/lib/messaging/send-text";
+import { sendToOwner } from "@/lib/providers/photon";
 
 export function configuredAuth() {
   try {
@@ -181,6 +183,15 @@ async function runCall(uid: string, args: unknown) {
   return { result, metadata: { kind: "place_call", call } };
 }
 
+/** Runs send_text once, to the owner only. Never retried. */
+async function runText(uid: string, args: unknown, key: string) {
+  const result = await withinRateLimit(`text:${uid}`, 5)
+    ? await sendText(uid, args, key, { sendToOwner })
+    : { status: "refused" as const, reason: "Too many texts. Try again in a minute." };
+  const text = result.status === "already_attempted" ? { status: result.status } : result;
+  return { line: describeText(result), metadata: { kind: "send_text", text } };
+}
+
 /** "Call me" button: the same place_call tool, with the configured number. */
 async function callMe(uid: string, input: Extract<Command, { action: "call_me" }>) {
   const to = process.env.ASCENDENCE_CALL_ME_NUMBER?.trim();
@@ -275,10 +286,10 @@ async function prepare(uid: string, input: Send) {
     const history = await tx<{ role: "user" | "assistant"; content: string }[]>`
       select role,content from public.messages where conversation_id=${id} and owner_id=${uid}
         and role in ('user','assistant') and status='complete' order by created_at desc limit 12`;
-    const instructions = `You are ${agent.name}, a ${agent.tone} personal assistant in Ascendence. Respond in plain text. You cannot give approvals through model replies. Your only action is the place_call tool, which phones a number from the Ascendence line. Use it only when the user asks you to call someone or to be called, with the number in E.164 and a short purpose. Ask for the number if you don't have it. Never use a call to pay, buy, cancel, or change an account; those need the user's approval in the web app. Call at most once per message and never retry a call. The app reports the call result; never claim a call rang, connected, or was answered. To request a test chore, the user can send exactly “Pay my Bayview Power bill (fixture)” and approve its inline request.`;
+    const instructions = `You are ${agent.name}, a ${agent.tone} personal assistant in Ascendence. Respond in plain text. You cannot give approvals through model replies. You have two actions. The place_call tool phones a number from the Ascendence line. Use it only when the user asks you to call someone or to be called, with the number in E.164 and a short purpose. Ask for the number if you don't have it. Never use a call to pay, buy, cancel, or change an account; those need the user's approval in the web app. The send_text tool texts the user's own verified phone; it cannot reach anyone else, so if asked to text another person, say you can only text the user. Use it only when the user asks you to text them. Use at most one tool per message and never retry. The app reports the result; never claim a call rang, connected, or was answered, or that a text was delivered or read. To request a test chore, the user can send exactly “Pay my Bayview Power bill (fixture)” and approve its inline request.`;
     const config = actorModelConfig("live");
     const messages = history.reverse();
-    const maxInput = Buffer.byteLength(JSON.stringify(messages) + instructions + JSON.stringify(placeCallTool)) + 1024;
+    const maxInput = Buffer.byteLength(JSON.stringify(messages) + instructions + JSON.stringify([placeCallTool, sendTextTool])) + 1024;
     const reserved = costMicros(config.model, maxInput, 0, config.maxOutputTokens);
     const [budget] = await tx`select compute_cap_micros from public.spending_limits where owner_id=${uid} for update`;
     const [used] = await tx`select coalesce(sum(case when status='settled' then settled else reserved end),0) as total
@@ -305,13 +316,14 @@ export async function send(uid: string, input: Send, signal: AbortSignal) {
       let status = "error";
       let cost: number | null = null;
       let call: string | null = null;
-      let metadata: Awaited<ReturnType<typeof runCall>>["metadata"] | null = null;
+      let textArgs: string | null = null;
+      let metadata: Awaited<ReturnType<typeof runCall>>["metadata"] | Awaited<ReturnType<typeof runText>>["metadata"] | null = null;
       try {
         const client = new OpenAI({ timeout: config.timeoutMs, maxRetries: 0 });
         const reply = await client.responses.create({
           model: config.model, input: messages, instructions, stream: true, store: false,
           max_output_tokens: config.maxOutputTokens, reasoning: { effort: config.effort as "medium" },
-          tools: [placeCallTool], parallel_tool_calls: false,
+          tools: [placeCallTool, sendTextTool], parallel_tool_calls: false,
         }, { signal: combined });
         for await (const event of reply) {
           if (event.type === "response.output_text.delta" || event.type === "response.refusal.delta") {
@@ -320,6 +332,9 @@ export async function send(uid: string, input: Send, signal: AbortSignal) {
           }
           if (event.type === "response.output_item.done" && event.item.type === "function_call" && event.item.name === "place_call") {
             call ??= event.item.arguments;
+          }
+          if (event.type === "response.output_item.done" && event.item.type === "function_call" && event.item.name === "send_text") {
+            textArgs ??= event.item.arguments;
           }
           if (event.type === "response.completed" || event.type === "response.incomplete") {
             const usage = event.response.usage;
@@ -335,6 +350,14 @@ export async function send(uid: string, input: Send, signal: AbortSignal) {
           const line = describeCall(ran.result);
           controller.enqueue(encoder.encode(`${content ? "\n\n" : ""}${line}`));
           content = content ? `${content}\n\n${line}` : line;
+          status = "complete";
+        } else if (textArgs !== null && !combined.aborted) {
+          let args: unknown = null;
+          try { args = JSON.parse(textArgs); } catch {}
+          const ran = await runText(uid, args, `chat-text-${entryId}`);
+          metadata = ran.metadata;
+          controller.enqueue(encoder.encode(`${content ? "\n\n" : ""}${ran.line}`));
+          content = content ? `${content}\n\n${ran.line}` : ran.line;
           status = "complete";
         }
       } catch {

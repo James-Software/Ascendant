@@ -453,7 +453,8 @@ export async function sendApprovalRequest(approvalId: string, summary: string): 
   return sendToOwner(a.owner_id, `${summary}\nReply APPROVE ${ref} or DENY ${ref}.`, `approval-request-${approvalId}`, "approval_request");
 }
 
-async function sendToOwner(ownerId: string, text: string, key: string, kind: string): Promise<SendResult> {
+/** Sends one text to the owner's verified handle, into the Space of their latest inbound message. */
+export async function sendToOwner(ownerId: string, text: string, key: string, kind: string): Promise<SendResult> {
   const cfg = photonConfig();
   if (!cfg.configured) return { status: "blocked", reason: cfg.reason };
   const [b] = await asService((tx) => tx`select id from public.channel_bindings where owner_id = ${ownerId} and channel = 'photon' and verified limit 1`);
