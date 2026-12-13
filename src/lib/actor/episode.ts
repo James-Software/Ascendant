@@ -63,7 +63,7 @@ export type RunOptions = {
   gamma?: number;
   explore?: { seed: number; epsilon: number };
   signal?: AbortSignal;
-  onStep?: (s: StepRecord, h: HistoryEntry) => void;
+  onStep?: (s: StepRecord, h: HistoryEntry) => void | Promise<void>;
 };
 
 export async function runEpisode(world: World, traps: string[], opts: RunOptions): Promise<EpisodeResult> {
@@ -151,7 +151,7 @@ export async function runEpisode(world: World, traps: string[], opts: RunOptions
     };
     if (entry.denied) rec.denied = entry.denied;
     steps.push(rec);
-    opts.onStep?.(rec, entry);
+    await opts.onStep?.(rec, entry);
     if (completed || stopped) break;
   }
 

@@ -105,6 +105,7 @@ export class NotteWorld implements World {
   private async execute(action: ExecuteAction) {
     await this.checkLease();
     const result = await this.session!.execute(action, { raiseOnFailure: false });
+    await this.checkLease();
     if (!result.success || result.action_executed === false) throw new Error("Notte action was not confirmed");
   }
 
@@ -221,7 +222,9 @@ export class NotteWorld implements World {
     } else {
       await this.execute({ type: "check", id, value: action.checked });
     }
-    return { observation: await this.refresh(), executed: true, committed: !!el.commits };
+    const observation = await this.refresh();
+    await this.checkLease();
+    return { observation, executed: true, committed: !!el.commits };
   }
 
   /** Authoritative verification only. Without a status page the result is unverified. */

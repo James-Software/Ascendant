@@ -75,14 +75,24 @@ async function reserveTransaction(task: TaskRow, amountMinor: number): Promise<b
 export function maintainLease(heartbeat: () => Promise<void | boolean>) {
   let lost = false;
   let pending: Promise<void> | null = null;
-  const timer = setInterval(() => {
+  function renew() {
     if (lost || pending) return;
-    pending = heartbeat().then((ok) => { if (ok === false) lost = true; }, () => { lost = true; }).finally(() => { pending = null; });
-  }, 10_000);
+    pending = Promise.resolve().then(heartbeat).then((ok) => {
+      if (ok === false) lost = true;
+    }, () => {
+      lost = true;
+    }).finally(() => { pending = null; });
+  }
+  const timer = setInterval(renew, 10_000);
+  async function check() {
+    await pending;
+    if (lost) throw new Error("Live task lease lost");
+  }
   return {
-    check: async () => {
-      await pending;
-      if (lost) throw new Error("Live task lease lost");
+    check,
+    heartbeat: async () => {
+      renew();
+      await check();
     },
     stop: () => clearInterval(timer),
   };
@@ -156,8 +166,7 @@ async function executeTask(task: TaskRow, heartbeat: () => Promise<void | boolea
       { runId: taskId, userId: task.owner_id, vmId: actor.vmId, notteSessionId: w instanceof NotteWorld ? (w.evidence.sessionId ?? undefined) : undefined, policyVersion: incumbent.policyVersion },
       async (trace) => {
         const decide = actor!.decider();
-        const steps: Promise<void>[] = [];
-        const episode = await runEpisode(w, traps, {
+        return runEpisode(w, traps, {
           proposer: new HeuristicProposer(),
           policy: new BaselinePolicy(),
           playbook: incumbent.playbook,
@@ -169,11 +178,14 @@ async function executeTask(task: TaskRow, heartbeat: () => Promise<void | boolea
             return result;
           },
           beforeCommit: async (amount) => {
+            await lease.heartbeat();
+            const reserved = await reserveTransaction(task, amount);
             await lease.check();
-            return reserveTransaction(task, amount);
+            return reserved;
           },
-          onStep: (s: StepRecord, h: HistoryEntry) => {
-            const recorded = trace.span(`step.${h.action.type}`, "tool", { step: s.t, action: h.action.type, allowed: !h.denied, deny_code: h.denied?.code ?? "", committed: !!h.committed, reward: s.reward }, () => event(taskId, task.owner_id, h.denied ? "gate_denied" : "step", {
+          onStep: async (s: StepRecord, h: HistoryEntry) => {
+            await lease.check();
+            await trace.span(`step.${h.action.type}`, "tool", { step: s.t, action: h.action.type, allowed: !h.denied, deny_code: h.denied?.code ?? "", committed: !!h.committed, reward: s.reward }, () => event(taskId, task.owner_id, h.denied ? "gate_denied" : "step", {
               step: s.t,
               url: redact(h.url),
               action: redact(h.description),
@@ -183,12 +195,8 @@ async function executeTask(task: TaskRow, heartbeat: () => Promise<void | boolea
               candidates: s.candidates.map((c) => ({ description: redact(c.description), proposerScore: c.proposerScore, policyScore: c.policyScore })),
               chosen: s.chosen,
             }));
-            recorded.catch(() => {});
-            steps.push(recorded);
           },
         });
-        await Promise.all(steps);
-        return episode;
       },
     );
     const ep = result;

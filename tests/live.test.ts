@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { runEpisode } from "../src/lib/actor/episode";
+import { HeuristicProposer } from "../src/lib/actor/heuristic-proposer";
+import { BaselinePolicy } from "../src/lib/actor/policy";
 import { loadArtifact, trainPolicy } from "../src/lib/learning/train";
 import { makeWorld } from "../src/lib/worlds";
 import { NotteWorld, toMinor } from "../src/lib/live/notte-world";
@@ -25,6 +28,32 @@ it("loads a reordered legacy checkpoint in the live actor but rejects modified w
 
 describe("live task lease", () => {
   afterEach(() => vi.useRealTimers());
+
+  it("renews before a commit and fails closed without retrying loss", async () => {
+    const beat = vi.fn(async () => false);
+    const lease = maintainLease(beat);
+    try {
+      await expect(lease.heartbeat()).rejects.toThrow(/lease lost/);
+      await expect(lease.heartbeat()).rejects.toThrow(/lease lost/);
+      expect(beat).toHaveBeenCalledTimes(1);
+    } finally {
+      lease.stop();
+    }
+  });
+
+  it("does not start another decision after async step recording fails", async () => {
+    const world = makeWorld({ family: "bill_pay", seed: 900225, difficulty: "easy" });
+    const proposer = new HeuristicProposer();
+    const propose = vi.spyOn(proposer, "propose");
+    await expect(runEpisode(world, [], {
+      proposer, policy: new BaselinePolicy(), playbook: { version: "baseline", lessons: [] },
+      onStep: async () => {
+        await Promise.resolve();
+        throw new Error("recording failed");
+      },
+    })).rejects.toThrow("recording failed");
+    expect(propose).toHaveBeenCalledTimes(1);
+  });
 
   it("heartbeats through long provider waits and stops on cleanup", async () => {
     vi.useFakeTimers();
