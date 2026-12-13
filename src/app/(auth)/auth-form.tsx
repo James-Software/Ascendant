@@ -5,8 +5,8 @@ import Link from "next/link";
 import { authenticate } from "./actions";
 import { Brand } from "@/components/shell/brand";
 
-export function AuthForm({ signup, dev }: { signup: boolean; dev: boolean }) {
-  const [message, submit, pending] = useActionState(authenticate.bind(null, signup), "");
+export function AuthForm({ signup, dev, initialMessage = "" }: { signup: boolean; dev: boolean; initialMessage?: string }) {
+  const [message, submit, pending] = useActionState(authenticate.bind(null, signup), initialMessage);
   const title = signup ? "Create account" : "Sign in";
   return (
     <main className="grid min-h-dvh place-items-center px-6 py-10">

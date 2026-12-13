@@ -1,7 +1,9 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { resolveAppOrigin } from "@/lib/auth/origin";
 import { authMode, devSignIn, devSignUp, signOut, supabaseServer } from "@/lib/auth/session";
 import { withinRateLimit } from "@/lib/server/chat";
 import { createHash } from "node:crypto";
@@ -23,10 +25,14 @@ export async function authenticate(signup: boolean, _previous: string, data: For
       else if (!await devSignIn(email, password)) return failure;
     } else {
       const { auth } = await supabaseServer();
+      const emailRedirectTo = signup ? `${resolveAppOrigin(await headers())}/auth/callback` : undefined;
       const result = signup
-        ? await auth.signUp({ email, password, options: { data: { display_name: name } } })
+        ? await auth.signUp({ email, password, options: { data: { display_name: name }, emailRedirectTo } })
         : await auth.signInWithPassword({ email, password });
-      if (result.error) return failure;
+      if (result.error) {
+        console.error("[auth] supabase auth rejected:", result.error.code ?? result.error.status ?? "unknown");
+        return failure;
+      }
       if (!result.data.session) return "Check your email to confirm your account, then sign in.";
     }
   } catch (error) {
