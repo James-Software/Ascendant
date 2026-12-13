@@ -464,12 +464,19 @@ export async function sendPhotonToHandle(ownerId: string, handle: string, text: 
     });
     result = { status: "sent", providerId: String(m.id), providerStatus: String(m.status) };
   } catch (e) {
-    result = e instanceof ApiError
+    result = e instanceof ApiError && e.status === 403 && /must message this shared line/i.test(e.message)
+      ? { status: "blocked", reason: `${handle} needs to text the Ascendence line at ${formatUsNumber(imessageLine())} once first (any message, like "hi"). Then ask me again.` }
+      : e instanceof ApiError
       ? { status: "failed", reason: `HTTP ${e.status}: ${e.message}`.slice(0, 300) }
       : { status: "uncertain", reason: e instanceof TransportError ? `transport: ${e.message}`.slice(0, 300) : String(e).slice(0, 300) };
   }
   await finishOutbound("photon.outbound", idempotencyKey, result);
   return result;
+}
+
+export function formatUsNumber(n: string): string {
+  const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(n);
+  return m ? `(${m[1]}) ${m[2]}-${m[3]}` : n;
 }
 
 /** The most recent reply route (Space + agent user) from a verified sender, required for proactive sends. */

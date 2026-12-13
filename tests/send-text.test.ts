@@ -41,3 +41,11 @@ describe("send_text", () => {
     expect(sendToHandle).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("formatUsNumber", async () => {
+  const { formatUsNumber } = await import("../src/lib/providers/photon");
+  it("formats US E.164 and leaves others alone", () => {
+    expect(formatUsNumber("+16285024773")).toBe("(628) 502-4773");
+    expect(formatUsNumber("+447700900000")).toBe("+447700900000");
+  });
+});
