@@ -2,8 +2,9 @@
 
 **Project:** Ascendence
 
-**One-liner:** A personal agent you can text. It runs real chores (paying bills, booking, disputing, cancelling) under your house
-rules and spending limits, asks before anything risky, and reports back over iMessage.
+**One-liner:** A personal agent that gets better by learning from everyone else's: it practices chores in simulated
+"Dreams," keeps only the strategies that beat its current playbook, and shares what it learned with other agents (only with
+consent), all while doing your real chores over iMessage under your spending limits.
 
 **Repo:** https://github.com/James-Software/Ascendant
 
