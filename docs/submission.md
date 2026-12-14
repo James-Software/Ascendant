@@ -3,7 +3,7 @@
 **Project:** Ascendence
 
 **One-liner:** A personal agent that gets better by learning from everyone else's: it practices chores in simulated
-"Dreams," keeps only the strategies that beat its current playbook, and shares what it learned with other agents (only with
+"Dreams," keeps only the strategies that beat its current playbook, and can share what it learned with other agents (only with
 consent), all while doing your real chores over iMessage under your spending limits.
 
 **Repo:** https://github.com/James-Software/Ascendant
@@ -25,4 +25,4 @@ promote it** and kept the current version. Only changes that are better *and* no
 - Note: the open arm was tuned on the public tasks. Details are in `docs/results/benchmark.md`.
 
 **Known limitation:** Outbound calls are placed but the carrier rejects them (SIP 603, cause 436 "Bad identity Info", a
-STIR/SHAKEN signing problem upstream). This has been reported to Photon. Texting works end to end.
+STIR/SHAKEN signing problem upstream). Texting works end to end.

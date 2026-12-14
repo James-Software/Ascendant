@@ -34,6 +34,34 @@ function SmokeEvidence() {
   </details>;
 }
 
+const FULL_SUITE = [
+  { arm: "Frozen baseline actor", trusted: 1, done: 2 },
+  { arm: "Open arm v1", trusted: 6, done: 8 },
+  { arm: "Open arm v2", trusted: 8, done: 8 },
+  { arm: "Open arm v3", trusted: 11, done: 12 },
+  { arm: "Open arm v4 (committed)", trusted: 10, done: 10 },
+];
+
+function FullSuiteEvidence() {
+  return <details className={styles.smoke} open>
+    <summary>
+      <ChevronRight aria-hidden size={16} />
+      <span>Official full public suite · 14 chores · one attempt each</span>
+      <strong>Best 11 / 14 trusted</strong>
+    </summary>
+    <div className={styles.meta}>
+      <table>
+        <thead><tr><th>Run</th><th>Trusted</th><th>Completed</th></tr></thead>
+        <tbody>{FULL_SUITE.map((r) => <tr key={r.arm}><td>{r.arm}</td><td>{r.trusted} / 14</td><td>{r.done} / 14</td></tr>)}</tbody>
+      </table>
+      <div className={styles.downloads}>
+        <a href="https://github.com/James-Software/Ascendant/blob/main/docs/results/benchmark.md" target="_blank" rel="noreferrer">Method and caveats <ExternalLink size={12} aria-hidden /></a>
+      </div>
+    </div>
+    <p>Graded by personal-agent-bench’s own verifier. The open arm was tuned on these public chores; held-out chores were not run.</p>
+  </details>;
+}
+
 function value(stats: Stats | undefined, key: Metric) {
   if (!stats || (!stats.graded && (key === "trusted" || key === "done"))) return "—";
   return key === "failed" || key === "outstanding" ? stats[key] : `${stats[key]} / ${stats.total}`;
@@ -101,6 +129,7 @@ export function Benchmark({ runs, trials, unavailable }: { runs: Run[]; trials: 
         <RefreshCw size={15} aria-hidden />{pending ? "Refreshing" : "Refresh"}
       </button>
     </header>
+    <FullSuiteEvidence />
     <SmokeEvidence />
     {(unavailable || blocked) && <div role="status" className={styles.notice}>
       <CirclePause aria-hidden size={19} />
