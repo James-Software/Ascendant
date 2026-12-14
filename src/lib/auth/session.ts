@@ -123,6 +123,8 @@ export async function guestSignIn(): Promise<string> {
     (tx) => tx`insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
                values (${id}, 'authenticated', 'authenticated', ${email}, now(), ${tx.json({ provider: "access_code" })}, ${tx.json({ display_name: "Guest" })}, now(), now())`,
   );
+  const { ensureDefaultOptIn } = await import("../collective/pipeline");
+  await ensureDefaultOptIn(id).catch(() => {});
   await setDevCookie(id);
   return id;
 }

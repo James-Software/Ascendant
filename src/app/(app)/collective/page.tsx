@@ -3,6 +3,9 @@ import { FlaskConical, ReceiptText, BookOpen } from "lucide-react";
 import { getSessionUser } from "@/lib/auth/session";
 import { asUser } from "@/lib/db/client";
 import { FEATURE_SCHEMA } from "@/lib/learning/features";
+import { after } from "next/server";
+import { bootstrapCollective } from "@/lib/collective/bootstrap";
+import { ensureDefaultOptIn } from "@/lib/collective/pipeline";
 import { supportsGlobalActor } from "@/app/api/collective/policy";
 import { Collective, type Account, type Version } from "@/components/collective/collective";
 
@@ -44,9 +47,13 @@ const date = new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC", timeZoneName: "short",
 });
 
+export const maxDuration = 300;
+
 export default async function CollectivePage() {
   const user = await getSessionUser();
   if (!user) redirect("/sign-in");
+  await ensureDefaultOptIn(user.id);
+  after(() => bootstrapCollective().then(() => undefined, (e) => console.error("collective bootstrap", e)));
   const { account, receipts, versions, lessons, events } = await asUser(user.id, async (tx) => {
     const [account] = await tx<Account[]>`
       select a.collective_opt_in, a.real_errand_sharing, a.use_global_policy, p.policy_version, p.revision,

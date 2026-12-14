@@ -8,6 +8,7 @@ import { asService } from "../db/client";
 import { executeDreamSession } from "../dreams/store";
 import { HeuristicProposer } from "../actor/heuristic-proposer";
 import { OpenAIProposer, actorModelConfig } from "../actor/llm-proposer";
+import { contribute, ensureDefaultOptIn } from "../collective/pipeline";
 import { claim, complete, fail, heartbeat } from "./queue";
 
 const LEASE_SECONDS = 90;
@@ -44,6 +45,11 @@ export async function drainDreams(budgetMs = 270_000): Promise<number> {
       });
       await complete(job.id, wid);
       ran++;
+      const [s] = await asService((tx) => tx<{ owner_id: string }[]>`select owner_id from public.dream_sessions where id = ${sessionId}`);
+      if (s) {
+        await ensureDefaultOptIn(s.owner_id);
+        await contribute(s.owner_id).catch((e) => console.error("auto contribute", (e as Error).message));
+      }
     } catch (e) {
       console.error("inline dream failed", sessionId, (e as Error).message);
       await fail(job, wid, e, { retryable: false }).catch(() => {});
