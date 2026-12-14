@@ -8,7 +8,7 @@ consent), all while doing your real chores over iMessage under your spending lim
 
 **Repo:** https://github.com/James-Software/Ascendant
 
-**Live URL:** https://ascendant-psi.vercel.app (on the sign-in page, enter access code `agent`; it works on phones)
+**Live URL:** https://personalagenthack.vercel.app (on the sign-in page, enter access code `agent`; it works on phones)
 
 **Tools used:** OpenAI (Responses API, `gpt-6.2-sol`), Photon (iMessage shared line, two-way texting), ElevenLabs (outbound
 voice calls over Photon's SIP trunk), Supabase, Vercel, Harbor (personal-agent-bench).

@@ -37,8 +37,9 @@ export async function setConsent(ownerId: string, kind: "collective_synthetic" |
 
 /** Synthetic Dream sharing is on by default; an account that ever chose (on or off) keeps its choice. */
 export async function ensureDefaultOptIn(ownerId: string) {
-  const [row] = await asService((tx) => tx<{ granted: boolean }[]>`select granted from public.consents where owner_id = ${ownerId} and kind = 'collective_synthetic'`);
-  if (!row) await setConsent(ownerId, "collective_synthetic", true);
+  // Signup provisions consent rows as false; only consent_log records an actual choice.
+  const [chose] = await asService((tx) => tx<{ id: unknown }[]>`select 1 as id from public.consent_log where owner_id = ${ownerId} and kind = 'collective_synthetic' limit 1`);
+  if (!chose) await setConsent(ownerId, "collective_synthetic", true);
 }
 
 /** Submit a contributor's not-yet-shared synthetic Dream episodes. Requires consent at submission time. */
