@@ -1,13 +1,18 @@
 import Link from "next/link";
+import { after } from "next/server";
 import { ArrowRight, CalendarClock, GitCompareArrows, MoonStar, Sun } from "lucide-react";
 import { Live } from "@/components/dreams/controls";
 import { stamp, words } from "@/components/dreams/format";
 import { Header, Sessions } from "@/components/dreams/shared";
 import { describeRule } from "@/lib/schedule/time";
+import { drainDreams } from "@/lib/jobs/inline";
 import { dreamUser, overview } from "@/lib/server/dreams";
+
+export const maxDuration = 300;
 
 export default async function Dreams() {
   const { recent, agent, active, next, discovery } = await overview(await dreamUser());
+  if (active?.status === "queued") after(() => drainDreams().then(() => undefined, (e) => console.error("dream drain", e)));
   const Icon = active ? MoonStar : Sun;
   return <>
     <Live seconds={active ? 3 : 30} />
@@ -16,7 +21,7 @@ export default async function Dreams() {
       <div className="flex items-center gap-4 min-w-0">
         <Icon size={30} strokeWidth={1.5} className="text-dream shrink-0" />
         <div>
-          <h2>{agent.name} is {active ? active.status === "queued" ? "waiting for a worker" : "dreaming" : agent.paused ? "paused" : "awake"}</h2>
+          <h2>{agent.name} is {active ? active.status === "queued" ? "about to start" : "dreaming" : agent.paused ? "paused" : "awake"}</h2>
           {active ? <p>{active.name} · {words(active.phase)} · {active.completed_episodes} / {active.max_episodes} completed</p>
             : <p>{agent.paused ? "New sessions are paused." : "No training session is running."}</p>}
         </div>
