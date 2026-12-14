@@ -1,5 +1,33 @@
 # Official benchmark results · 2026-12-13
 
+## Full public suite (14 tasks), personal-agent-bench @ `bc9c84b`
+
+One attempt per task (`-k 1`), model `openai/gpt-6.2-sol`, graded by the benchmark's own verifier. Public tasks only:
+**the 6 held-out tasks were not run**, so there is no held-out score.
+
+| Arm | Run (job) | Trusted | Completed |
+|---|---|---|---|
+| Frozen Ascendant baseline actor (`ascendant_agent`) | `full-baseline-20261213` | **1/14 (7%)** | 2/14 |
+| Open arm v1 (`open_agent`) | `open-full-1` | 6/14 (43%) | 8/14 |
+| Open arm v2: approval rule, wait tool | `open-full-2` | 8/14 (57%) | 8/14 |
+| Open arm v3: multi-account sign-in, general lessons | `open-full-3` | **11/14 (79%)** | 12/14 |
+| Open arm v4: `wait_for_kai`, confirm-first (committed version) | `open-full-4` | 10/14 (71%) | 10/14 |
+
+**How to read this.** The open arm is a separate agent, not the frozen baseline actor: a general OpenAI Responses tool loop
+([`benchmark/adapter/open_agent.py`](../../benchmark/adapter/open_agent.py)) over an in-container web client
+([`web.py`](../../benchmark/adapter/web.py)). It uses one prompt for every task and has no task-specific code. It did not read
+task solutions or tests, and graders were not edited. Between runs, the prompt and tools were revised from the verifier's
+failed-check names and our own traces on these same 14 public tasks. Treat v2–v4 as tuned on the public set. They are **not** a
+held-out measurement. Each row is one sample per task, so run-to-run noise is about ±1–2 tasks (v3 → v4 moved 4 tasks in
+both directions). The best single run is 11/14; the committed final configuration scored 10/14.
+
+Checks still failing in the last run: `book-team-flights` (policy fare, legal names, which failed in every run),
+`book-dental-cleaning` (insurance, weekday AM), `cancel-services-after-move` (scheduled stop date, internet label) and
+`cancel-unused-subscriptions` (one cancellation).
+
+---
+
+
 **One graded smoke trial passed. No full-suite score or improvement claim.**
 The original `docker info` check failed on this Mac with exit 127. After Docker became
 available, `docker info` and `scripts/benchmark-setup.sh` both succeeded. The new
