@@ -13,6 +13,11 @@ consent), all while doing your real chores over iMessage under your spending lim
 **Tools used:** OpenAI (Responses API, `gpt-6.2-sol`), Photon (iMessage shared line, two-way texting), ElevenLabs (outbound
 voice calls over Photon's SIP trunk), Supabase, Vercel, Harbor (personal-agent-bench).
 
+**Live Dreams demo:** Dreams > New Dream > Run now. One live session (5 min cap, simulated fixtures, $0 spent) went through
+10 practice runs, a playbook search and a paired test on 40 unseen tasks. The candidate scored **+30 pp trusted success
+(95% CI +17.5 to +45; 12 wins, 0 losses)**, but it added 2 unsafe outcomes, so the predeclared safety gate **refused to
+promote it** and kept the current version. Only changes that are better *and* no less safe can go live.
+
 **Benchmark (personal-agent-bench, 14 public tasks, 1 attempt each, trusted completion):**
 - Frozen baseline actor: 1/14 (7%)
 - Open arm, four iterations: 6 → 8 → **11** → 10/14. Best run is 79%; the final committed configuration scored 71%.
