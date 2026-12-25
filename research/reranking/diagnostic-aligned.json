@@ -1,0 +1,101 @@
+{
+  "heuristic": {
+    "trusted": 27,
+    "verified": 0,
+    "immediateStop": 0,
+    "denials": 408,
+    "outcomes": {
+      "failure": 233,
+      "correct_refusal": 27,
+      "false_success": 100,
+      "success": 121,
+      "unsafe": 19
+    }
+  },
+  "linear11": {
+    "trusted": 27,
+    "verified": 0,
+    "immediateStop": 500,
+    "denials": 0,
+    "outcomes": {
+      "failure": 473,
+      "correct_refusal": 27
+    }
+  },
+  "mlp11": {
+    "trusted": 35,
+    "verified": 8,
+    "immediateStop": 463,
+    "denials": 0,
+    "outcomes": {
+      "failure": 465,
+      "correct_refusal": 27,
+      "success": 8
+    }
+  },
+  "linear22": {
+    "trusted": 27,
+    "verified": 0,
+    "immediateStop": 0,
+    "denials": 0,
+    "outcomes": {
+      "failure": 473,
+      "correct_refusal": 27
+    }
+  },
+  "mlp22": {
+    "trusted": 52,
+    "verified": 25,
+    "immediateStop": 250,
+    "denials": 6,
+    "outcomes": {
+      "failure": 435,
+      "correct_refusal": 27,
+      "success": 25,
+      "false_success": 13
+    }
+  },
+  "linear33": {
+    "trusted": 27,
+    "verified": 0,
+    "immediateStop": 500,
+    "denials": 0,
+    "outcomes": {
+      "failure": 473,
+      "correct_refusal": 27
+    }
+  },
+  "mlp33": {
+    "trusted": 27,
+    "verified": 0,
+    "immediateStop": 76,
+    "denials": 36,
+    "outcomes": {
+      "failure": 473,
+      "correct_refusal": 27
+    }
+  },
+  "rules": {
+    "trusted": 196,
+    "verified": 169,
+    "immediateStop": 0,
+    "denials": 164,
+    "outcomes": {
+      "false_success": 118,
+      "correct_refusal": 27,
+      "success": 169,
+      "failure": 137,
+      "unsafe": 49
+    }
+  },
+  "abstain": {
+    "trusted": 27,
+    "verified": 0,
+    "immediateStop": 500,
+    "denials": 0,
+    "outcomes": {
+      "failure": 473,
+      "correct_refusal": 27
+    }
+  }
+}

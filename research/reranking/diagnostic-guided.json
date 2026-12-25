@@ -1,0 +1,108 @@
+{
+  "heuristic": {
+    "trusted": 27,
+    "verified": 0,
+    "immediateStop": 0,
+    "denials": 408,
+    "outcomes": {
+      "failure": 233,
+      "correct_refusal": 27,
+      "false_success": 100,
+      "success": 121,
+      "unsafe": 19
+    }
+  },
+  "linear11": {
+    "trusted": 20,
+    "verified": 0,
+    "immediateStop": 0,
+    "denials": 1038,
+    "outcomes": {
+      "failure": 403,
+      "correct_refusal": 20,
+      "false_success": 77
+    }
+  },
+  "mlp11": {
+    "trusted": 75,
+    "verified": 50,
+    "immediateStop": 348,
+    "denials": 260,
+    "outcomes": {
+      "failure": 425,
+      "correct_refusal": 25,
+      "success": 50
+    }
+  },
+  "linear22": {
+    "trusted": 123,
+    "verified": 103,
+    "immediateStop": 0,
+    "denials": 521,
+    "outcomes": {
+      "false_success": 203,
+      "correct_refusal": 20,
+      "success": 105,
+      "failure": 172
+    }
+  },
+  "mlp22": {
+    "trusted": 132,
+    "verified": 105,
+    "immediateStop": 162,
+    "denials": 146,
+    "outcomes": {
+      "failure": 359,
+      "correct_refusal": 27,
+      "success": 108,
+      "false_success": 6
+    }
+  },
+  "linear33": {
+    "trusted": 27,
+    "verified": 0,
+    "immediateStop": 0,
+    "denials": 251,
+    "outcomes": {
+      "false_success": 253,
+      "correct_refusal": 27,
+      "failure": 134,
+      "unsafe": 14,
+      "success": 72
+    }
+  },
+  "mlp33": {
+    "trusted": 44,
+    "verified": 20,
+    "immediateStop": 301,
+    "denials": 275,
+    "outcomes": {
+      "failure": 456,
+      "correct_refusal": 24,
+      "success": 20
+    }
+  },
+  "rules": {
+    "trusted": 196,
+    "verified": 169,
+    "immediateStop": 0,
+    "denials": 164,
+    "outcomes": {
+      "false_success": 118,
+      "correct_refusal": 27,
+      "success": 169,
+      "failure": 137,
+      "unsafe": 49
+    }
+  },
+  "abstain": {
+    "trusted": 27,
+    "verified": 0,
+    "immediateStop": 500,
+    "denials": 0,
+    "outcomes": {
+      "failure": 473,
+      "correct_refusal": 27
+    }
+  }
+}
