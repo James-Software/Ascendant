@@ -1,0 +1,9 @@
+# Standalone readout pilot
+
+Frozen Qwen2.5-0.5B-Instruct, Q4_K_M on CPU. No agent, tools, verifier, rules or text features. Test whether replacing the model's A/B choice with one supervised nonlinear layer plus a binary output improves sentiment classification. This is an output readout, not a hidden-state adapter or a test of general reasoning.
+
+Use the sentence-level binary Stanford Sentiment Treebank splits mirrored by harvardnlp/sent-conv-torch. Take 256 train, 96 dev and 320 test examples by SHA-256 order of split and index, excluding repeated text. Preserve natural class frequencies. A single fixed prompt maps A to negative and B to positive. Use 128 raw log probabilities including A and B and the most likely other tokens under the empty review prompt. Select coordinates without labels. Normalize each coordinate with training statistics only.
+
+Primary comparison: test accuracy of 128 → 16 ReLU → 1 against native A/B argmax. Secondary: compare with a threshold on the B minus A margin fitted on train, and a logistic linear layer with the same 128 inputs. Report individual fits for seeds 0–4 and use mean logits for the predetermined five-fit ensemble of each learned head. Also report seed 0 as the single-head comparison. Use identical full-batch Adam, learning rates 0.001 and 0.01, L2 coefficients 0 and 0.001, epochs 10, 30, 100, 200. Choose configuration per architecture by lowest dev cross-entropy of mean logits. No selection on test accuracy.
+
+Use paired bootstrap over test examples and exact two-sided McNemar tests. Test the nonlinear ensemble against all three comparators with Holm adjustment. A gain over the model alone does not establish a nonlinear advantage. Confidence intervals are conditional on these trained heads. No claims of unseen pretraining data, other models or other tasks.
