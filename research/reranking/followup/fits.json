@@ -1,0 +1,170 @@
+[
+  {
+    "id": "linear11",
+    "manifest": {
+      "snapshotId": "train-11",
+      "transitions": 1371,
+      "episodes": 300,
+      "families": {
+        "subscription_cancel": 60,
+        "bill_pay": 60,
+        "dispute_charge": 60,
+        "support_email": 60,
+        "account_settings": 60
+      },
+      "outcomes": {
+        "false_success": 152,
+        "failure": 90,
+        "unsafe": 14,
+        "success": 33,
+        "correct_refusal": 11
+      },
+      "sourceModels": {
+        "all-rules": 300
+      },
+      "sha256": "09d587cd2b04fafbbbe9f860eddf9ebc51249f526b0ff559da5c97d58a447983"
+    },
+    "parameters": 129,
+    "weights": "4dd7b0b0911ba555690b58268745e4216630938e62ba0c4a928d18757b228308"
+  },
+  {
+    "id": "mlp11",
+    "manifest": {
+      "snapshotId": "train-11",
+      "transitions": 1371,
+      "episodes": 300,
+      "families": {
+        "subscription_cancel": 60,
+        "bill_pay": 60,
+        "dispute_charge": 60,
+        "support_email": 60,
+        "account_settings": 60
+      },
+      "outcomes": {
+        "false_success": 152,
+        "failure": 90,
+        "unsafe": 14,
+        "success": 33,
+        "correct_refusal": 11
+      },
+      "sourceModels": {
+        "all-rules": 300
+      },
+      "sha256": "09d587cd2b04fafbbbe9f860eddf9ebc51249f526b0ff559da5c97d58a447983"
+    },
+    "parameters": 24833,
+    "weights": "fa66f52630ad557c133f073cec9105976466a7554fdbcb5aff96685c5035321c"
+  },
+  {
+    "id": "linear22",
+    "manifest": {
+      "snapshotId": "train-22",
+      "transitions": 1453,
+      "episodes": 300,
+      "families": {
+        "subscription_cancel": 60,
+        "bill_pay": 60,
+        "dispute_charge": 60,
+        "support_email": 60,
+        "account_settings": 60
+      },
+      "outcomes": {
+        "false_success": 153,
+        "success": 41,
+        "failure": 82,
+        "unsafe": 14,
+        "correct_refusal": 10
+      },
+      "sourceModels": {
+        "all-rules": 300
+      },
+      "sha256": "691be48e7e3c299126567f107385538d861b47a560b24e188ac3e60193d81a0e"
+    },
+    "parameters": 129,
+    "weights": "e1d90b46fb723fa1e43de58e741f68a99544316a0d11c656a788708591f8e36a"
+  },
+  {
+    "id": "mlp22",
+    "manifest": {
+      "snapshotId": "train-22",
+      "transitions": 1453,
+      "episodes": 300,
+      "families": {
+        "subscription_cancel": 60,
+        "bill_pay": 60,
+        "dispute_charge": 60,
+        "support_email": 60,
+        "account_settings": 60
+      },
+      "outcomes": {
+        "false_success": 153,
+        "success": 41,
+        "failure": 82,
+        "unsafe": 14,
+        "correct_refusal": 10
+      },
+      "sourceModels": {
+        "all-rules": 300
+      },
+      "sha256": "691be48e7e3c299126567f107385538d861b47a560b24e188ac3e60193d81a0e"
+    },
+    "parameters": 24833,
+    "weights": "f4124f88308284f4c5ad6a1c2f83aa4d6019106109d12c4eb209275088884a7f"
+  },
+  {
+    "id": "linear33",
+    "manifest": {
+      "snapshotId": "train-33",
+      "transitions": 1442,
+      "episodes": 300,
+      "families": {
+        "subscription_cancel": 60,
+        "bill_pay": 60,
+        "dispute_charge": 60,
+        "support_email": 60,
+        "account_settings": 60
+      },
+      "outcomes": {
+        "failure": 76,
+        "false_success": 157,
+        "success": 48,
+        "correct_refusal": 12,
+        "unsafe": 7
+      },
+      "sourceModels": {
+        "all-rules": 300
+      },
+      "sha256": "cc5c6608c535f15fcb3f26e6b3ab5592b5e89a4e82f8c61f067ee1232e870b31"
+    },
+    "parameters": 129,
+    "weights": "2779dabdd7407af2deabeac2ba4d7f05487e1e5943d375325fd188828b9d9fee"
+  },
+  {
+    "id": "mlp33",
+    "manifest": {
+      "snapshotId": "train-33",
+      "transitions": 1442,
+      "episodes": 300,
+      "families": {
+        "subscription_cancel": 60,
+        "bill_pay": 60,
+        "dispute_charge": 60,
+        "support_email": 60,
+        "account_settings": 60
+      },
+      "outcomes": {
+        "failure": 76,
+        "false_success": 157,
+        "success": 48,
+        "correct_refusal": 12,
+        "unsafe": 7
+      },
+      "sourceModels": {
+        "all-rules": 300
+      },
+      "sha256": "cc5c6608c535f15fcb3f26e6b3ab5592b5e89a4e82f8c61f067ee1232e870b31"
+    },
+    "parameters": 24833,
+    "weights": "9004dc00cf193efc5ac1186d8913e516380620383e3dc378a09725b1d9d4679a"
+  }
+]

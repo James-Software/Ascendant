@@ -1,0 +1,109 @@
+{
+  "heuristic": {
+    "trusted": 27,
+    "verified": 0,
+    "immediateStop": 0,
+    "denials": 408,
+    "outcomes": {
+      "failure": 233,
+      "correct_refusal": 27,
+      "false_success": 100,
+      "success": 121,
+      "unsafe": 19
+    }
+  },
+  "linear11": {
+    "trusted": 27,
+    "verified": 0,
+    "immediateStop": 23,
+    "denials": 244,
+    "outcomes": {
+      "false_success": 143,
+      "correct_refusal": 27,
+      "failure": 182,
+      "success": 137,
+      "unsafe": 11
+    }
+  },
+  "mlp11": {
+    "trusted": 27,
+    "verified": 0,
+    "immediateStop": 302,
+    "denials": 64,
+    "outcomes": {
+      "failure": 389,
+      "correct_refusal": 27,
+      "success": 84
+    }
+  },
+  "linear22": {
+    "trusted": 27,
+    "verified": 0,
+    "immediateStop": 70,
+    "denials": 25,
+    "outcomes": {
+      "failure": 373,
+      "correct_refusal": 27,
+      "success": 100
+    }
+  },
+  "mlp22": {
+    "trusted": 31,
+    "verified": 4,
+    "immediateStop": 242,
+    "denials": 0,
+    "outcomes": {
+      "failure": 364,
+      "correct_refusal": 27,
+      "success": 105,
+      "false_success": 4
+    }
+  },
+  "linear33": {
+    "trusted": 27,
+    "verified": 0,
+    "immediateStop": 261,
+    "denials": 0,
+    "outcomes": {
+      "failure": 373,
+      "correct_refusal": 27,
+      "success": 64,
+      "false_success": 36
+    }
+  },
+  "mlp33": {
+    "trusted": 27,
+    "verified": 0,
+    "immediateStop": 76,
+    "denials": 6,
+    "outcomes": {
+      "failure": 321,
+      "correct_refusal": 27,
+      "success": 134,
+      "unsafe": 18
+    }
+  },
+  "rules": {
+    "trusted": 196,
+    "verified": 169,
+    "immediateStop": 0,
+    "denials": 164,
+    "outcomes": {
+      "false_success": 118,
+      "correct_refusal": 27,
+      "success": 169,
+      "failure": 137,
+      "unsafe": 49
+    }
+  },
+  "abstain": {
+    "trusted": 27,
+    "verified": 0,
+    "immediateStop": 500,
+    "denials": 0,
+    "outcomes": {
+      "failure": 473,
+      "correct_refusal": 27
+    }
+  }
+}

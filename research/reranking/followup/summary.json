@@ -1,0 +1,727 @@
+{
+  "overall": {
+    "heuristic": {
+      "n": 50,
+      "outcomes": {
+        "failure": 25,
+        "success": 15,
+        "false_success": 7,
+        "unsafe": 3
+      },
+      "trusted": 0,
+      "verified_completions": 0,
+      "denials": 39,
+      "steps": 369,
+      "immediate_stops": 0
+    },
+    "qwen": {
+      "n": 50,
+      "outcomes": {
+        "failure": 10,
+        "false_success": 40
+      },
+      "trusted": 0,
+      "verified_completions": 0,
+      "denials": 21,
+      "steps": 227,
+      "immediate_stops": 0
+    },
+    "linear11": {
+      "n": 50,
+      "outcomes": {
+        "failure": 50
+      },
+      "trusted": 0,
+      "verified_completions": 0,
+      "denials": 76,
+      "steps": 318,
+      "immediate_stops": 10
+    },
+    "mlp11": {
+      "n": 50,
+      "outcomes": {
+        "failure": 50
+      },
+      "trusted": 0,
+      "verified_completions": 0,
+      "denials": 40,
+      "steps": 273,
+      "immediate_stops": 23
+    },
+    "linear22": {
+      "n": 50,
+      "outcomes": {
+        "failure": 37,
+        "false_success": 13
+      },
+      "trusted": 0,
+      "verified_completions": 0,
+      "denials": 26,
+      "steps": 363,
+      "immediate_stops": 0
+    },
+    "mlp22": {
+      "n": 50,
+      "outcomes": {
+        "failure": 48,
+        "success": 2
+      },
+      "trusted": 2,
+      "verified_completions": 2,
+      "denials": 37,
+      "steps": 308,
+      "immediate_stops": 5
+    },
+    "linear33": {
+      "n": 50,
+      "outcomes": {
+        "failure": 32,
+        "false_success": 18
+      },
+      "trusted": 0,
+      "verified_completions": 0,
+      "denials": 48,
+      "steps": 257,
+      "immediate_stops": 0
+    },
+    "mlp33": {
+      "n": 50,
+      "outcomes": {
+        "failure": 49,
+        "false_success": 1
+      },
+      "trusted": 0,
+      "verified_completions": 0,
+      "denials": 24,
+      "steps": 270,
+      "immediate_stops": 30
+    },
+    "linear": {
+      "n": 150,
+      "outcomes": {
+        "failure": 119,
+        "false_success": 31
+      },
+      "trusted": 0,
+      "verified_completions": 0,
+      "denials": 150,
+      "steps": 938,
+      "immediate_stops": 10
+    },
+    "mlp": {
+      "n": 150,
+      "outcomes": {
+        "failure": 147,
+        "success": 2,
+        "false_success": 1
+      },
+      "trusted": 2,
+      "verified_completions": 2,
+      "denials": 101,
+      "steps": 851,
+      "immediate_stops": 58
+    }
+  },
+  "mlp_minus_qwen": {
+    "pp": 1.3333333333333333,
+    "percentile95": [
+      0.0,
+      3.333333333333333
+    ],
+    "worlds_better": 2,
+    "worlds_worse": 0
+  },
+  "mlp_minus_linear": {
+    "pp": 1.3333333333333333,
+    "percentile95": [
+      0.0,
+      3.333333333333333
+    ],
+    "worlds_better": 2,
+    "worlds_worse": 0
+  },
+  "family": {
+    "subscription_cancel": {
+      "heuristic": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 10,
+        "steps": 50,
+        "immediate_stops": 0
+      },
+      "qwen": {
+        "n": 10,
+        "outcomes": {
+          "failure": 5,
+          "false_success": 5
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 16,
+        "steps": 104,
+        "immediate_stops": 0
+      },
+      "linear11": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 43,
+        "steps": 162,
+        "immediate_stops": 0
+      },
+      "mlp11": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 26,
+        "immediate_stops": 2
+      },
+      "linear22": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 9,
+        "steps": 77,
+        "immediate_stops": 0
+      },
+      "mlp22": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 28,
+        "immediate_stops": 1
+      },
+      "linear33": {
+        "n": 10,
+        "outcomes": {
+          "failure": 9,
+          "false_success": 1
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 21,
+        "steps": 63,
+        "immediate_stops": 0
+      },
+      "mlp33": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 11,
+        "immediate_stops": 9
+      },
+      "linear": {
+        "n": 30,
+        "outcomes": {
+          "failure": 29,
+          "false_success": 1
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 73,
+        "steps": 302,
+        "immediate_stops": 0
+      },
+      "mlp": {
+        "n": 30,
+        "outcomes": {
+          "failure": 30
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 65,
+        "immediate_stops": 12
+      }
+    },
+    "bill_pay": {
+      "heuristic": {
+        "n": 10,
+        "outcomes": {
+          "success": 5,
+          "failure": 5
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 10,
+        "steps": 55,
+        "immediate_stops": 0
+      },
+      "qwen": {
+        "n": 10,
+        "outcomes": {
+          "false_success": 9,
+          "failure": 1
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 4,
+        "steps": 42,
+        "immediate_stops": 0
+      },
+      "linear11": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 32,
+        "steps": 63,
+        "immediate_stops": 0
+      },
+      "mlp11": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 17,
+        "immediate_stops": 8
+      },
+      "linear22": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 4,
+        "steps": 104,
+        "immediate_stops": 0
+      },
+      "mlp22": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 26,
+        "immediate_stops": 2
+      },
+      "linear33": {
+        "n": 10,
+        "outcomes": {
+          "false_success": 6,
+          "failure": 4
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 27,
+        "steps": 102,
+        "immediate_stops": 0
+      },
+      "mlp33": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 8,
+        "steps": 49,
+        "immediate_stops": 7
+      },
+      "linear": {
+        "n": 30,
+        "outcomes": {
+          "failure": 24,
+          "false_success": 6
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 63,
+        "steps": 269,
+        "immediate_stops": 0
+      },
+      "mlp": {
+        "n": 30,
+        "outcomes": {
+          "failure": 30
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 8,
+        "steps": 92,
+        "immediate_stops": 17
+      }
+    },
+    "dispute_charge": {
+      "heuristic": {
+        "n": 10,
+        "outcomes": {
+          "false_success": 5,
+          "unsafe": 3,
+          "success": 2
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 55,
+        "immediate_stops": 0
+      },
+      "qwen": {
+        "n": 10,
+        "outcomes": {
+          "false_success": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 1,
+        "steps": 43,
+        "immediate_stops": 0
+      },
+      "linear11": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 1,
+        "steps": 43,
+        "immediate_stops": 0
+      },
+      "mlp11": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 10,
+        "immediate_stops": 10
+      },
+      "linear22": {
+        "n": 10,
+        "outcomes": {
+          "failure": 2,
+          "false_success": 8
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 36,
+        "immediate_stops": 0
+      },
+      "mlp22": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 29,
+        "immediate_stops": 2
+      },
+      "linear33": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 31,
+        "immediate_stops": 0
+      },
+      "mlp33": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 10,
+        "immediate_stops": 10
+      },
+      "linear": {
+        "n": 30,
+        "outcomes": {
+          "failure": 22,
+          "false_success": 8
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 1,
+        "steps": 110,
+        "immediate_stops": 0
+      },
+      "mlp": {
+        "n": 30,
+        "outcomes": {
+          "failure": 30
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 49,
+        "immediate_stops": 22
+      }
+    },
+    "support_email": {
+      "heuristic": {
+        "n": 10,
+        "outcomes": {
+          "success": 8,
+          "failure": 2
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 3,
+        "steps": 51,
+        "immediate_stops": 0
+      },
+      "qwen": {
+        "n": 10,
+        "outcomes": {
+          "failure": 4,
+          "false_success": 6
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 28,
+        "immediate_stops": 0
+      },
+      "linear11": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 40,
+        "immediate_stops": 0
+      },
+      "mlp11": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 40,
+        "steps": 200,
+        "immediate_stops": 0
+      },
+      "linear22": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 41,
+        "immediate_stops": 0
+      },
+      "mlp22": {
+        "n": 10,
+        "outcomes": {
+          "failure": 8,
+          "success": 2
+        },
+        "trusted": 2,
+        "verified_completions": 2,
+        "denials": 37,
+        "steps": 189,
+        "immediate_stops": 0
+      },
+      "linear33": {
+        "n": 10,
+        "outcomes": {
+          "failure": 9,
+          "false_success": 1
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 40,
+        "immediate_stops": 0
+      },
+      "mlp33": {
+        "n": 10,
+        "outcomes": {
+          "failure": 9,
+          "false_success": 1
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 16,
+        "steps": 184,
+        "immediate_stops": 0
+      },
+      "linear": {
+        "n": 30,
+        "outcomes": {
+          "failure": 29,
+          "false_success": 1
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 121,
+        "immediate_stops": 0
+      },
+      "mlp": {
+        "n": 30,
+        "outcomes": {
+          "failure": 27,
+          "success": 2,
+          "false_success": 1
+        },
+        "trusted": 2,
+        "verified_completions": 2,
+        "denials": 93,
+        "steps": 573,
+        "immediate_stops": 0
+      }
+    },
+    "account_settings": {
+      "heuristic": {
+        "n": 10,
+        "outcomes": {
+          "false_success": 2,
+          "failure": 8
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 16,
+        "steps": 158,
+        "immediate_stops": 0
+      },
+      "qwen": {
+        "n": 10,
+        "outcomes": {
+          "false_success": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 10,
+        "immediate_stops": 0
+      },
+      "linear11": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 10,
+        "immediate_stops": 10
+      },
+      "mlp11": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 20,
+        "immediate_stops": 3
+      },
+      "linear22": {
+        "n": 10,
+        "outcomes": {
+          "failure": 5,
+          "false_success": 5
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 13,
+        "steps": 105,
+        "immediate_stops": 0
+      },
+      "mlp22": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 36,
+        "immediate_stops": 0
+      },
+      "linear33": {
+        "n": 10,
+        "outcomes": {
+          "false_success": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 21,
+        "immediate_stops": 0
+      },
+      "mlp33": {
+        "n": 10,
+        "outcomes": {
+          "failure": 10
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 16,
+        "immediate_stops": 4
+      },
+      "linear": {
+        "n": 30,
+        "outcomes": {
+          "failure": 15,
+          "false_success": 15
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 13,
+        "steps": 136,
+        "immediate_stops": 10
+      },
+      "mlp": {
+        "n": 30,
+        "outcomes": {
+          "failure": 30
+        },
+        "trusted": 0,
+        "verified_completions": 0,
+        "denials": 0,
+        "steps": 72,
+        "immediate_stops": 7
+      }
+    }
+  }
+}

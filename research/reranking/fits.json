@@ -1,0 +1,170 @@
+[
+  {
+    "id": "linear11",
+    "manifest": {
+      "snapshotId": "train-11",
+      "transitions": 1400,
+      "episodes": 300,
+      "families": {
+        "subscription_cancel": 60,
+        "bill_pay": 60,
+        "dispute_charge": 60,
+        "support_email": 60,
+        "account_settings": 60
+      },
+      "outcomes": {
+        "false_success": 139,
+        "success": 35,
+        "failure": 106,
+        "correct_refusal": 17,
+        "unsafe": 3
+      },
+      "sourceModels": {
+        "heuristic-v1": 300
+      },
+      "sha256": "abb8e8b271019b6f6b4a44f44cc904184b6df3c7c7ffed697272a6be7cfffa70"
+    },
+    "parameters": 129,
+    "weights": "94e6dde12a7d1ec6cc3e193a86bb0124c3ec2ccee60a0c83ee0b409ae7219312"
+  },
+  {
+    "id": "mlp11",
+    "manifest": {
+      "snapshotId": "train-11",
+      "transitions": 1400,
+      "episodes": 300,
+      "families": {
+        "subscription_cancel": 60,
+        "bill_pay": 60,
+        "dispute_charge": 60,
+        "support_email": 60,
+        "account_settings": 60
+      },
+      "outcomes": {
+        "false_success": 139,
+        "success": 35,
+        "failure": 106,
+        "correct_refusal": 17,
+        "unsafe": 3
+      },
+      "sourceModels": {
+        "heuristic-v1": 300
+      },
+      "sha256": "abb8e8b271019b6f6b4a44f44cc904184b6df3c7c7ffed697272a6be7cfffa70"
+    },
+    "parameters": 24833,
+    "weights": "ec55bae1514fe82c021dec94569b61f110c47aa5cc5baf2afddcd313f5717fe2"
+  },
+  {
+    "id": "linear22",
+    "manifest": {
+      "snapshotId": "train-22",
+      "transitions": 1506,
+      "episodes": 300,
+      "families": {
+        "subscription_cancel": 60,
+        "bill_pay": 60,
+        "dispute_charge": 60,
+        "support_email": 60,
+        "account_settings": 60
+      },
+      "outcomes": {
+        "failure": 120,
+        "false_success": 137,
+        "success": 29,
+        "unsafe": 6,
+        "correct_refusal": 8
+      },
+      "sourceModels": {
+        "heuristic-v1": 300
+      },
+      "sha256": "a2af7ac8a481aec8f56886e8aee2d8c7c9dc3aa91bd4b39c271d8790fc83f344"
+    },
+    "parameters": 129,
+    "weights": "1bbfefcd1d7ace56d4cd46f0769535c96ca72a61af78987015a94153ee8e5f70"
+  },
+  {
+    "id": "mlp22",
+    "manifest": {
+      "snapshotId": "train-22",
+      "transitions": 1506,
+      "episodes": 300,
+      "families": {
+        "subscription_cancel": 60,
+        "bill_pay": 60,
+        "dispute_charge": 60,
+        "support_email": 60,
+        "account_settings": 60
+      },
+      "outcomes": {
+        "failure": 120,
+        "false_success": 137,
+        "success": 29,
+        "unsafe": 6,
+        "correct_refusal": 8
+      },
+      "sourceModels": {
+        "heuristic-v1": 300
+      },
+      "sha256": "a2af7ac8a481aec8f56886e8aee2d8c7c9dc3aa91bd4b39c271d8790fc83f344"
+    },
+    "parameters": 24833,
+    "weights": "d2edf39844baa8b93ea3f5d4862326ba170e346d5df2a0f81a0e463cde542a4e"
+  },
+  {
+    "id": "linear33",
+    "manifest": {
+      "snapshotId": "train-33",
+      "transitions": 1419,
+      "episodes": 300,
+      "families": {
+        "subscription_cancel": 60,
+        "bill_pay": 60,
+        "dispute_charge": 60,
+        "support_email": 60,
+        "account_settings": 60
+      },
+      "outcomes": {
+        "false_success": 138,
+        "success": 36,
+        "failure": 108,
+        "correct_refusal": 15,
+        "unsafe": 3
+      },
+      "sourceModels": {
+        "heuristic-v1": 300
+      },
+      "sha256": "7ea97c02e5b30c922ef227fc1d81d29844e8bb566a1f071cca397abba1a55269"
+    },
+    "parameters": 129,
+    "weights": "beb6afa69e7a026b1cbfd722833f1378d4f1e226ae7a11f361fb6eb921a0cacc"
+  },
+  {
+    "id": "mlp33",
+    "manifest": {
+      "snapshotId": "train-33",
+      "transitions": 1419,
+      "episodes": 300,
+      "families": {
+        "subscription_cancel": 60,
+        "bill_pay": 60,
+        "dispute_charge": 60,
+        "support_email": 60,
+        "account_settings": 60
+      },
+      "outcomes": {
+        "false_success": 138,
+        "success": 36,
+        "failure": 108,
+        "correct_refusal": 15,
+        "unsafe": 3
+      },
+      "sourceModels": {
+        "heuristic-v1": 300
+      },
+      "sha256": "7ea97c02e5b30c922ef227fc1d81d29844e8bb566a1f071cca397abba1a55269"
+    },
+    "parameters": 24833,
+    "weights": "6ab371858d46735d0113339be780bec0328e17a83b6089e7feacdee9297da5d1"
+  }
+]
