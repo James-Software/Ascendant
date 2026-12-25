@@ -1,0 +1,5 @@
+# Frozen model pilot, round 1
+
+Base 34e9f3c. Before inspecting outcomes, fix 50 medium synthetic tasks (10 per family, holdout indices 4200–4249), and training seeds 11, 22, 33. Use the existing exploratory heuristic Dream data generator (300 balanced episodes per seed, epsilon .3), 25 epochs, unchanged rewards and empty playbook. Compare the first-ranked action of Qwen2.5-0.5B-Instruct Q4_K_M against the existing 128/64 MLP and a linear head trained identically. No model training on Qwen trajectories. Include the heuristic alone as a reference. No prompt tuning or promotion.
+
+Primary endpoint is mean paired change in trusted success vs Qwen, averaging the three fits within each task. Secondary comparison vs linear. Bootstrap tasks within family, preserving pairs. Track false success, unsafe outcomes, denials and steps. Inspect heterogeneity by fit and family. Synthetic seeds can repeat templates, so intervals describe this generator only. These indices become development data after inspection. This tests transfer from heuristic training to a frozen language model ranking a structured menu, not free-form generation or improvements in model weights.
