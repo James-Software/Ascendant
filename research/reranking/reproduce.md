@@ -50,3 +50,5 @@ For fresh inference use the same GGUF and LLAMA_MODULE variables, moving followu
 ## Matched controls
 
 To regenerate controls.jsonl, add `--controls` to the corresponding primary or follow-up Node command. Run before analysis if regenerating files from scratch. These post hoc controls use the same 50 tasks. Each [outcome, trusted] pair is from an independent reset. Uniform replaces language scores with ones on the identical alphabetized menu. Rank features still encode alphabetical position due to tie breaking. Heuristic uses the original rule scores and ordering. Rules applies the full lesson library directly without the learned policy. The latter can change the menu, so it is a reference, not an isolated scoring comparison.
+
+Run `python3 check.py` from research/reranking after both rounds. It checks the two baseline trajectories across rounds, compares probabilities on shared prompts and verifies matching training manifests within each linear/MLP pair.
